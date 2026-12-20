@@ -106,22 +106,22 @@
 
                 <div class="divider">Book a session</div>
                 <div class="inner">
-                    <p>Fill this in and your email app will open with the details ready to send. I'll reply with a time slot and payment details. No payment is needed until we confirm.</p>
-                    <form id="book-form" onsubmit="return sendBooking(event)">
+                    <p>Fill this in, pay by UPI, then send me the booking on WhatsApp or email. I'll confirm your payment and reply with a time slot.</p>
+                    <form id="book-form" onsubmit="return showPayment(event)">
                         <p><label for="b-name"><b>Name</b></label><br><input id="b-name" type="text" required style="width: 95%;"></p>
                         <p><label for="b-email"><b>Your email</b></label><br><input id="b-email" type="email" required style="width: 95%;"></p>
+                        <p><label for="b-wa"><b>Your WhatsApp number</b></label><br><input id="b-wa" type="tel" placeholder="+91 ..." required style="width: 95%;"></p>
                         <p><label for="b-pkg"><b>Package</b></label><br>
                             <select id="b-pkg">
-                                <option>Quick doubt call (499)</option>
-                                <option selected>PhD Profile Review (1,999)</option>
-                                <option>PhD Application Starter (19,999)</option>
-                                <option>PhD Complete Guidance (44,999)</option>
-                                <option>Masters Shortlist &amp; Review (1,999)</option>
-                                <option>Masters Application Pack (19,999)</option>
-                                <option>Masters Complete Guidance (39,999)</option>
-                                <option>Bachelors Roadmap (1,999)</option>
-                                <option>Bachelors Complete Guidance (34,999)</option>
-                                <option>Not sure yet</option>
+                                <option value="499">Quick doubt call (499)</option>
+                                <option value="1999" selected>PhD Profile Review (1,999)</option>
+                                <option value="19999">PhD Application Starter (19,999)</option>
+                                <option value="44999">PhD Complete Guidance (44,999)</option>
+                                <option value="1999">Masters Shortlist &amp; Review (1,999)</option>
+                                <option value="19999">Masters Application Pack (19,999)</option>
+                                <option value="39999">Masters Complete Guidance (39,999)</option>
+                                <option value="1999">Bachelors Roadmap (1,999)</option>
+                                <option value="34999">Bachelors Complete Guidance (34,999)</option>
                             </select></p>
                         <p><label for="b-bg"><b>Your background</b> (degree, CGPA, field, research experience)</label><br><textarea id="b-bg" rows="3" style="width: 95%;"></textarea></p>
                         <p><label for="b-countries"><b>Countries / fields you are targeting</b></label><br><input id="b-countries" type="text" style="width: 95%;"></p>
@@ -133,9 +133,20 @@
                                 <option>Flexible</option>
                             </select></p>
                         <p><label for="b-goal"><b>What do you want help with?</b></label><br><textarea id="b-goal" rows="3" style="width: 95%;"></textarea></p>
-                        <p><button type="submit">Send booking request by email</button></p>
+                        <p><button type="submit">Continue to payment</button></p>
                     </form>
-                    <p>Prefer to write yourself? Email <a href="mailto:karankumaryadav297@gmail.com">karankumaryadav297@gmail.com</a> or send a DM on <a href="https://instagram.com/karan23258">instagram</a>.</p>
+
+                    <div id="pay" style="display: none;">
+                        <p><b>Pay <span id="pay-amt"></span> by UPI</b></p>
+                        <p>UPI ID: <b id="upi-id"></b></p>
+                        <div id="qr" style="background: white; padding: 8px; width: 180px; height: 180px;"></div>
+                        <p><a id="upi-link" href="#">Pay with UPI app (on phone)</a> - or scan the QR with any UPI app.</p>
+                        <p><label for="b-utr"><b>UPI transaction ID (UTR)</b> from your UPI app after paying</label><br><input id="b-utr" type="text" inputmode="numeric" style="width: 95%;"></p>
+                        <p id="utr-err" style="color: red;"></p>
+                        <p><a id="wa-send" href="#" target="_blank" rel="noopener"><b>Send booking on WhatsApp</b></a> or <a id="mail-send" href="#">send by email</a></p>
+                    </div>
+
+                    <p>Prefer to write first? Email <a href="mailto:karankumaryadav297@gmail.com">karankumaryadav297@gmail.com</a> or send a DM on <a href="https://instagram.com/karan.k.y">instagram</a>.</p>
                 </div>
 
                 <div class="divider">Questions I get most</div>
@@ -151,25 +162,61 @@
             </div>
         </div>
 
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
         <script>
-            function sendBooking(e) {
-                e.preventDefault();
-                var v = function (id) { return document.getElementById(id).value.trim() || "-"; };
-                var body = [
+            var UPI = "9082704475@ybl";
+            var WA = "919082704475";
+            var EMAIL = "karankumaryadav297@gmail.com";
+            var $ = function (id) { return document.getElementById(id); };
+            var v = function (id) { return $(id).value.trim() || "-"; };
+            function pkgName() { var o = $("b-pkg"); return o.options[o.selectedIndex].text; }
+            function bookingText() {
+                return [
                     "Hi Karan, I'd like to book a session.", "",
-                    "Package: " + v("b-pkg"),
+                    "Package: " + pkgName(),
+                    "Amount paid: Rs " + $("b-pkg").value,
+                    "UPI transaction ID: " + ($("b-utr").value.trim() || "(will add)"), "",
                     "Name: " + v("b-name"),
                     "Email: " + v("b-email"),
+                    "WhatsApp: " + v("b-wa"),
                     "Background: " + v("b-bg"),
                     "Targeting: " + v("b-countries"),
                     "Preferred time (IST): " + v("b-time"),
                     "Goals: " + v("b-goal")
                 ].join("\n");
-                window.location.href = "mailto:karankumaryadav297@gmail.com?subject=" +
-                    encodeURIComponent("Consulting booking: " + v("b-pkg")) +
-                    "&body=" + encodeURIComponent(body);
+            }
+            function refreshLinks() {
+                var t = bookingText();
+                $("wa-send").href = "https://wa.me/" + WA + "?text=" + encodeURIComponent(t);
+                $("mail-send").href = "mailto:" + EMAIL + "?subject=" + encodeURIComponent("Consulting booking: " + pkgName()) + "&body=" + encodeURIComponent(t);
+            }
+            function showPayment(e) {
+                e.preventDefault();
+                var amt = $("b-pkg").value;
+                var url = "upi://pay?pa=" + encodeURIComponent(UPI) + "&pn=" + encodeURIComponent("Karan Yadav") +
+                    "&am=" + amt + "&cu=INR&tn=" + encodeURIComponent(pkgName() + " - " + $("b-name").value.trim());
+                $("pay-amt").textContent = "Rs " + Number(amt).toLocaleString("en-IN");
+                $("upi-id").textContent = UPI;
+                $("upi-link").href = url;
+                $("qr").innerHTML = "";
+                if (window.QRCode) { new QRCode($("qr"), {text: url, width: 164, height: 164}); }
+                $("pay").style.display = "block";
+                refreshLinks();
+                $("pay").scrollIntoView({behavior: "smooth"});
                 return false;
             }
+            function needUtr(ev) {
+                if (!/^\d{8,22}$/.test($("b-utr").value.replace(/\s/g, ""))) {
+                    ev.preventDefault();
+                    $("utr-err").textContent = "Please pay first and enter the transaction ID (UTR) from your UPI app.";
+                    $("b-utr").focus();
+                } else { $("utr-err").textContent = ""; }
+            }
+            document.addEventListener("DOMContentLoaded", function () {
+                $("b-utr").addEventListener("input", refreshLinks);
+                $("wa-send").addEventListener("click", needUtr);
+                $("mail-send").addEventListener("click", needUtr);
+            });
         </script>
 
     </body>
