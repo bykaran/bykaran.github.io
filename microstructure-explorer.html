@@ -26,21 +26,33 @@
                 <div class="panel">
                     <div class="tool-row">
                         <button class="btn" id="load-demo" type="button">Load demo microstructure</button>
-                        <a class="btn alt" href="demo-microstructure.json" download>Download demo file</a>
-                        <label class="btn alt" style="margin: 0;">Open my own file<input id="file" type="file" accept=".json,.csv,.txt" style="display: none;"></label>
+                        <label class="btn alt" style="margin: 0;">Open my own file<input id="file" type="file" accept=".json,.csv,.txt,.vti,.vtk,.npy" style="display: none;"></label>
                     </div>
                     <p class="small" id="status">Loading demo...</p>
                     <details>
-                        <summary class="small"><b>File format</b></summary>
-                        <p class="small"><b>JSON:</b> <code>{"size":[nx,ny,nz], "voxel_um":2.0, "data":[...]}</code> where <code>data</code> has nx&middot;ny&middot;nz integer grain IDs, x changing fastest, then y, then z.<br>
-                        <b>CSV:</b> one voxel per line as <code>x,y,z,grainID</code> (integer voxel positions starting at 0). Lines that are not numbers are ignored. The demo is a synthetic columnar grain structure, like grains growing along the build direction in 3D printing.</p>
+                        <summary class="small"><b>Supported file formats</b></summary>
+                        <div class="small">
+                            <p>Each voxel holds an integer <b>grain ID</b> (or phase / orientation ID). Voxel size is read from the file when it has one, and is shown in the file's own length unit (assumed &micro;m).</p>
+                            <ul>
+                                <li><b>.vti</b> VTK ImageData (XML). ASCII, base64 and appended data, with or without zlib compression. This is what DAMASK, DREAM.3D and ParaView export. Cell data is preferred; if the file has several arrays you can pick one.</li>
+                                <li><b>.vtk</b> legacy VTK, ASCII STRUCTURED_POINTS only.</li>
+                                <li><b>.npy</b> NumPy 3D array of integers. Choose how its axes are ordered below.</li>
+                                <li><b>.csv / .txt</b> one voxel per line as <code>x,y,z,grainID</code> (integer positions from 0).</li>
+                                <li><b>.json</b> <code>{"size":[nx,ny,nz], "voxel_um":2.0, "data":[...]}</code> with nx&middot;ny&middot;nz IDs, x changing fastest, then y, then z.</li>
+                            </ul>
+                        </div>
                     </details>
+                    <div class="tool-row" style="margin-top: 8px;">
+                        <div><label for="npyorder">NumPy array axis order (for .npy)</label>
+                            <select id="npyorder"><option value="xyz">arr[x, y, z]</option><option value="zyx">arr[z, y, x]</option></select></div>
+                        <div id="arrwrap" style="display: none;"><label for="arrsel">Array in VTI file</label><select id="arrsel"></select></div>
+                    </div>
                 </div>
 
                 <div class="divider">3D view</div>
                 <div class="inner">
                     <canvas id="c3d" class="view" width="720" height="460"></canvas>
-                    <p class="small">Drag to rotate. Use the sliders to cut the block open.</p>
+                    <p class="small">Drag to rotate. Use the sliders to cut the block open. The axes in the corner show how the cube is oriented.</p>
                     <div class="panel">
                         <div class="tool-row">
                             <div><label>Cut X: <span id="vx"></span></label><input id="cx" type="range" min="1" max="1" value="1"></div>
@@ -116,6 +128,183 @@
                 rows.forEach(function (r) { ids[r[0] + nx * (r[1] + ny * r[2])] = r[3]; });
                 init(nx, ny, nz, ids, 1, name || "CSV dataset");
             }
+            /* ---------- VTK / NumPy readers ---------- */
+            var VTYPES = {Int8: [Int8Array, 1], UInt8: [Uint8Array, 1], Int16: [Int16Array, 2], UInt16: [Uint16Array, 2], Int32: [Int32Array, 4], UInt32: [Uint32Array, 4],
+                Int64: [null, 8, "getBigInt64"], UInt64: [null, 8, "getBigUint64"], Float32: [Float32Array, 4], Float64: [Float64Array, 8]};
+            function b64bytes(str, n) {   // decode ceil(n/3)*4 chars, return first n bytes
+                var bin = atob(str), out = new Uint8Array(n);
+                for (var i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
+                return out;
+            }
+            function inflate(bytes) {
+                var ds = new DecompressionStream("deflate");
+                var w = ds.writable.getWriter(); w.write(bytes); w.close();
+                return new Response(ds.readable).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+            }
+            function toNumbers(bytes, type, little) {
+                var t = VTYPES[type]; if (!t) throw new Error("Unsupported data type " + type);
+                var n = Math.floor(bytes.length / t[1]), out = new Float64Array(n), dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+                for (var i = 0; i < n; i++) {
+                    var o = i * t[1], v;
+                    switch (type) {
+                        case "Int8": v = dv.getInt8(o); break; case "UInt8": v = dv.getUint8(o); break;
+                        case "Int16": v = dv.getInt16(o, little); break; case "UInt16": v = dv.getUint16(o, little); break;
+                        case "Int32": v = dv.getInt32(o, little); break; case "UInt32": v = dv.getUint32(o, little); break;
+                        case "Int64": v = Number(dv.getBigInt64(o, little)); break; case "UInt64": v = Number(dv.getBigUint64(o, little)); break;
+                        case "Float32": v = dv.getFloat32(o, little); break; default: v = dv.getFloat64(o, little);
+                    }
+                    out[i] = v;
+                }
+                return out;
+            }
+            // reader: {read(n) -> Uint8Array}; handles VTK's header + (optionally zlib-compressed) blocks
+            function readBlocks(reader, hsz, compressed, little) {
+                function num(bytes, i) {
+                    var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+                    return hsz === 8 ? Number(dv.getBigUint64(i * 8, little)) : dv.getUint32(i * 4, little);
+                }
+                if (!compressed) {
+                    var size = num(reader.read(hsz), 0);
+                    return Promise.resolve(reader.read(size));
+                }
+                var h3 = reader.read(3 * hsz), nb = num(h3, 0), last = num(h3, 2);
+                var sizes = [], hb = nb ? reader.read(nb * hsz) : new Uint8Array(0), i, total = 0;
+                for (i = 0; i < nb; i++) { sizes.push(num(hb, i)); total += sizes[i]; }
+                var parts = [];
+                for (i = 0; i < nb; i++) parts.push(inflate(reader.read(sizes[i])));
+                return Promise.all(parts).then(function (ps) {
+                    var len = ps.reduce(function (s, p) { return s + p.length; }, 0), out = new Uint8Array(len), o = 0;
+                    ps.forEach(function (p) { out.set(p, o); o += p.length; });
+                    return out;
+                });
+            }
+            function rawReader(u8, pos) { return {read: function (n) { var r = u8.subarray(pos, pos + n); pos += n; return r; }}; }
+            function b64Reader(str, pos) {
+                return {read: function (n) { var chars = Math.ceil(n / 3) * 4, r = b64bytes(str.substr(pos, chars), n); pos += chars; return r; }};
+            }
+            function parseVTI(buf) {
+                var u8 = new Uint8Array(buf), head = "", appStart = -1, appB64 = false, appText = "";
+                var txt = new TextDecoder("latin1").decode(u8);
+                var ai = txt.indexOf("<AppendedData");
+                if (ai >= 0) {
+                    var gt = txt.indexOf(">", ai), us = txt.indexOf("_", gt);
+                    appB64 = /encoding\s*=\s*"base64"/.test(txt.substring(ai, gt));
+                    appStart = us + 1;
+                    appText = appB64 ? txt.substring(appStart, txt.indexOf("</AppendedData>")).replace(/\s+/g, "") : "";
+                    head = txt.substring(0, ai) + "</VTKFile>";
+                } else head = txt;
+                var doc = new DOMParser().parseFromString(head, "text/xml");
+                if (doc.querySelector("parsererror")) throw new Error("This VTI file could not be parsed as XML.");
+                var root = doc.documentElement;
+                if (root.getAttribute("type") !== "ImageData") throw new Error("Only VTK ImageData (regular grid) .vti files are supported.");
+                var little = (root.getAttribute("byte_order") || "LittleEndian") === "LittleEndian";
+                var hsz = (root.getAttribute("header_type") || "UInt32") === "UInt64" ? 8 : 4;
+                var compressed = !!root.getAttribute("compressor");
+                var img = doc.querySelector("ImageData"), piece = doc.querySelector("Piece");
+                var ext = (piece.getAttribute("Extent") || img.getAttribute("WholeExtent")).trim().split(/\s+/).map(Number);
+                var sp = (img.getAttribute("Spacing") || "1 1 1").trim().split(/\s+/).map(Number);
+                var nc = [ext[1] - ext[0], ext[3] - ext[2], ext[5] - ext[4]], np = nc.map(function (v) { return v + 1; });
+                var arrays = [];
+                ["CellData", "PointData"].forEach(function (kind) {
+                    var sec = piece.getElementsByTagName(kind)[0]; if (!sec) return;
+                    Array.prototype.forEach.call(sec.getElementsByTagName("DataArray"), function (d) {
+                        if ((d.getAttribute("NumberOfComponents") || "1") !== "1") return;
+                        arrays.push({kind: kind, name: d.getAttribute("Name") || "array", type: d.getAttribute("type"), format: d.getAttribute("format") || "ascii",
+                            offset: +(d.getAttribute("offset") || 0), text: d.textContent, dims: kind === "CellData" ? nc : np});
+                    });
+                });
+                if (!arrays.length) throw new Error("No scalar data array found in this VTI file.");
+                function getValues(a) {
+                    if (a.format === "ascii") return Promise.resolve(Float64Array.from(a.text.trim().split(/\s+/), Number));
+                    var reader;
+                    if (a.format === "appended") reader = appB64 ? b64Reader(appText, a.offset) : rawReader(u8, appStart + a.offset);
+                    else reader = b64Reader(a.text.replace(/\s+/g, ""), 0);
+                    return readBlocks(reader, hsz, compressed, little).then(function (bytes) { return toNumbers(bytes, a.type, little); });
+                }
+                return {arrays: arrays, spacing: sp[0], getValues: getValues};
+            }
+            function parseLegacyVTK(text) {
+                if (/^\s*BINARY\s*$/m.test(text.slice(0, 400))) throw new Error("Binary legacy .vtk files are not supported. Export as .vti or ASCII.");
+                var dm = text.match(/DIMENSIONS\s+(\d+)\s+(\d+)\s+(\d+)/), sp = text.match(/(?:SPACING|ASPECT_RATIO)\s+([\d.eE+-]+)/);
+                if (!dm) throw new Error("Only legacy VTK STRUCTURED_POINTS files are supported.");
+                var dims = [+dm[1], +dm[2], +dm[3]], cell = /CELL_DATA/.test(text);
+                if (cell) dims = dims.map(function (v) { return Math.max(1, v - 1); });
+                var si = text.search(/SCALARS\s/); if (si < 0) throw new Error("No SCALARS section found.");
+                var lt = text.indexOf("LOOKUP_TABLE", si), nl = text.indexOf("\n", lt);
+                var vals = text.substring(nl + 1).trim().split(/\s+/).map(Number);
+                var n = dims[0] * dims[1] * dims[2];
+                if (vals.length < n) throw new Error("Expected " + n + " values but found " + vals.length + ".");
+                return {dims: dims, values: Float64Array.from(vals.slice(0, n)), spacing: sp ? +sp[1] : 1};
+            }
+            function parseNPY(buf, order) {
+                var u8 = new Uint8Array(buf);
+                if (u8[0] !== 0x93 || String.fromCharCode(u8[1], u8[2], u8[3], u8[4], u8[5]) !== "NUMPY") throw new Error("Not a NumPy .npy file.");
+                var major = u8[6], dv = new DataView(buf), hl = major === 1 ? dv.getUint16(8, true) : dv.getUint32(8, true), hs = major === 1 ? 10 : 12;
+                var h = new TextDecoder("latin1").decode(u8.subarray(hs, hs + hl));
+                var descr = h.match(/'descr':\s*'([^']+)'/)[1], fort = /'fortran_order':\s*True/.test(h);
+                var shape = h.match(/'shape':\s*\(([^)]*)\)/)[1].split(",").map(function (v) { return v.trim(); }).filter(Boolean).map(Number);
+                if (shape.length !== 3) throw new Error("The array must be 3-dimensional (found " + shape.length + " dimensions).");
+                var little = descr[0] !== ">", code = descr.slice(1), off = hs + hl, n = shape[0] * shape[1] * shape[2];
+                var sizes = {u1: 1, i1: 1, b1: 1, u2: 2, i2: 2, u4: 4, i4: 4, u8: 8, i8: 8, f4: 4, f8: 8}, sz = sizes[code];
+                if (!sz) throw new Error("Unsupported NumPy type " + descr + ".");
+                var flat = new Float64Array(n);
+                for (var i = 0; i < n; i++) {
+                    var o = off + i * sz, v;
+                    switch (code) {
+                        case "u1": case "b1": v = dv.getUint8(o); break; case "i1": v = dv.getInt8(o); break;
+                        case "u2": v = dv.getUint16(o, little); break; case "i2": v = dv.getInt16(o, little); break;
+                        case "u4": v = dv.getUint32(o, little); break; case "i4": v = dv.getInt32(o, little); break;
+                        case "u8": v = Number(dv.getBigUint64(o, little)); break; case "i8": v = Number(dv.getBigInt64(o, little)); break;
+                        case "f4": v = dv.getFloat32(o, little); break; default: v = dv.getFloat64(o, little);
+                    }
+                    flat[i] = v;
+                }
+                // axes of the array in storage order; strides depend on C / Fortran order
+                var st = fort ? [1, shape[0], shape[0] * shape[1]] : [shape[1] * shape[2], shape[2], 1];
+                var axisOf = order === "zyx" ? {x: 2, y: 1, z: 0} : {x: 0, y: 1, z: 2};
+                var nx = shape[axisOf.x], ny = shape[axisOf.y], nz = shape[axisOf.z], out = new Float64Array(n);
+                for (var z = 0; z < nz; z++) for (var y = 0; y < ny; y++) for (var x = 0; x < nx; x++)
+                    out[x + nx * (y + ny * z)] = flat[x * st[axisOf.x] + y * st[axisOf.y] + z * st[axisOf.z]];
+                return {dims: [nx, ny, nz], values: out};
+            }
+            function fromValues(dims, values, vox, name) {
+                var ids = new Int32Array(values.length);
+                for (var i = 0; i < ids.length; i++) ids[i] = isFinite(values[i]) ? Math.round(values[i]) : -1;
+                init(dims[0], dims[1], dims[2], ids, vox || 1, name);
+            }
+            var currentVTI = null;
+            function useVTIArray(i, name) {
+                var a = currentVTI.arrays[i], need = a.dims[0] * a.dims[1] * a.dims[2];
+                return currentVTI.getValues(a).then(function (v) {
+                    if (v.length < need) throw new Error("Array \"" + a.name + "\" has " + v.length + " values, expected " + need + ".");
+                    fromValues(a.dims, v, currentVTI.spacing, name + " [" + a.name + "]");
+                });
+            }
+            function handleBuffer(buf, name) {
+                try { return handleBufferInner(buf, name); } catch (e) { return Promise.reject(e); }
+            }
+            function handleBufferInner(buf, name) {
+                var ext = (name.match(/\.([^.]+)$/) || [, ""])[1].toLowerCase();
+                $("arrwrap").style.display = "none";
+                if (ext === "vti") {
+                    currentVTI = parseVTI(buf);
+                    var arrs = currentVTI.arrays, best = 0;
+                    arrs.forEach(function (a, i) { if (arrs[best].kind !== "CellData" && a.kind === "CellData") best = i; });
+                    arrs.forEach(function (a, i) { if (a.kind === arrs[best].kind && /grain|id|phase|feature|orient/i.test(a.name) && !/grain|id|phase|feature|orient/i.test(arrs[best].name)) best = i; });
+                    if (arrs.length > 1) {
+                        $("arrsel").innerHTML = arrs.map(function (a, i) { return '<option value="' + i + '">' + a.name + " (" + a.kind + ")</option>"; }).join("");
+                        $("arrsel").value = best; $("arrwrap").style.display = "block";
+                        $("arrsel").onchange = function () { useVTIArray(+$("arrsel").value, name).catch(function (e) { setStatus("Could not read the file: " + e.message); }); };
+                    }
+                    return useVTIArray(best, name);
+                }
+                if (ext === "npy") { var r = parseNPY(buf, $("npyorder").value); fromValues(r.dims, r.values, 1, name); return Promise.resolve(); }
+                var text = new TextDecoder("utf-8").decode(buf);
+                if (ext === "vtk") { var v = parseLegacyVTK(text); fromValues(v.dims, v.values, v.spacing, name); return Promise.resolve(); }
+                if (ext === "json" || text.trim()[0] === "{") { loadFromJSON(JSON.parse(text), name); return Promise.resolve(); }
+                loadFromCSV(text, name); return Promise.resolve();
+            }
+
             function init(nx, ny, nz, ids, vox, name) {
                 // remap ids to 0..G-1 (keep -1 as empty)
                 var map = new Map(), G = 0;
@@ -271,8 +460,22 @@
                     g.lineTo(cxp - ux + vx2, cyp - uy + vy2);
                     g.closePath(); g.fill();
                 }
-                g.fillStyle = "#b9b4e8"; g.font = "12px Arial"; g.textAlign = "left";
-                g.fillText("Z (build direction) is up", 10, H - 10);
+                // orientation gizmo: axes rotate together with the cube
+                var gx = 80, gy = H - 80, L = 44;
+                var ax3 = [["X", [1, 0, 0], "#ff5c5c"], ["Y", [0, 1, 0], "#5cdc7a"], ["Z", [0, 0, 1], "#6aa8ff"]].map(function (a) {
+                    var r = rot(a[1][0], a[1][1], a[1][2]); return {n: a[0], c: a[2], x: r[0], y: r[1], z: r[2]};
+                }).sort(function (p, q) { return p.z - q.z; });
+                g.fillStyle = "rgba(20,17,44,0.85)"; g.beginPath(); g.arc(gx, gy, L + 20, 0, 6.2832); g.fill();
+                g.strokeStyle = "rgba(185,180,232,0.35)"; g.lineWidth = 1; g.stroke();
+                ax3.forEach(function (a) {
+                    var ex = gx + a.x * L, ey = gy - a.y * L, al = a.z >= 0 ? 1 : 0.45;
+                    g.globalAlpha = al; g.strokeStyle = a.c; g.fillStyle = a.c; g.lineWidth = 3;
+                    g.beginPath(); g.moveTo(gx, gy); g.lineTo(ex, ey); g.stroke();
+                    g.beginPath(); g.arc(ex, ey, 4, 0, 6.2832); g.fill();
+                    g.font = "bold 14px Arial"; g.textAlign = "center"; g.textBaseline = "middle";
+                    g.fillText(a.n, gx + a.x * (L + 14), gy - a.y * (L + 14));
+                });
+                g.globalAlpha = 1; g.textBaseline = "alphabetic";
             }
             var drag = null;
             var cv = $("c3d");
@@ -328,20 +531,25 @@
                 setStatus("Loading demo...");
                 fetch("demo-microstructure.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
                     .then(function (o) { loadFromJSON(o, "Demo (synthetic columnar grains)"); })
-                    .catch(function (e) { setStatus("Could not load the demo (" + e.message + "). If you opened this file directly from disk, use 'Open my own file' and pick demo-microstructure.json."); });
+                    .catch(function (e) { setStatus("Could not load the demo (" + e.message + "). If you opened this page directly from disk, the demo needs a web server."); });
             }
             $("load-demo").addEventListener("click", loadDemo);
+            var lastFile = null;
+            function openFile(f) {
+                var rd = new FileReader();
+                setStatus("Reading " + f.name + "...");
+                rd.onload = function () {
+                    handleBuffer(rd.result, f.name).catch(function (err) { setStatus("Could not read the file: " + err.message); });
+                };
+                rd.onerror = function () { setStatus("Could not read the file."); };
+                rd.readAsArrayBuffer(f);
+            }
             $("file").addEventListener("change", function (e) {
                 var f = e.target.files[0]; if (!f) return;
-                var rd = new FileReader();
-                rd.onload = function () {
-                    try {
-                        var t = rd.result;
-                        if (/\.json$/i.test(f.name) || t.trim()[0] === "{") loadFromJSON(JSON.parse(t), f.name); else loadFromCSV(t, f.name);
-                    } catch (err) { setStatus("Could not read the file: " + err.message); }
-                };
-                rd.readAsText(f);
+                lastFile = f; try { openFile(f); } catch (err) { setStatus("Could not read the file: " + err.message); }
+                e.target.value = "";
             });
+            $("npyorder").addEventListener("change", function () { if (lastFile && /\.npy$/i.test(lastFile.name)) openFile(lastFile); });
             loadDemo();
         })();
         </script>

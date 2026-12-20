@@ -5,7 +5,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="author" content="Karan Yadav">
-        <meta name="description" content="European PhD Finder: search PhD positions across Europe, track your applications and draft emails to professors.">
+        <meta name="description" content="European PhD Finder: search PhD positions across Europe by country and topic.">
         <title>European PhD Finder - Karan Yadav</title>
     </head>
     <body class="wide">
@@ -21,9 +21,9 @@
             </div>
             <div id="main">
                 <h1>European PhD Finder</h1>
-                <p>Pick a country and a topic, and get one-click searches across the main job portals and the top universities there. Then save positions in a tracker and draft your email to the professor. Everything stays in your browser. <a href="projects.html">&larr; all projects</a></p>
+                <p>Pick a country and a topic, and get one-click searches across the main job portals and the top universities there. Nothing you type is stored or sent anywhere. <a href="projects.html">&larr; all projects</a></p>
 
-                <div class="divider">1. Search</div>
+                <div class="divider">Search</div>
                 <div class="inner">
                     <div class="panel">
                         <div class="tool-row">
@@ -39,51 +39,7 @@
                     <p class="small">Tip: most positions are advertised 3 to 6 months before the start date. Search regularly, and write to professors even when no advert is open.</p>
                 </div>
 
-                <div class="divider">2. Track your positions</div>
-                <div class="inner">
-                    <div class="panel">
-                        <div class="tool-row">
-                            <div><label for="t-title">Position title</label><input id="t-title" type="text"></div>
-                            <div><label for="t-uni">University / institute</label><input id="t-uni" type="text"></div>
-                        </div>
-                        <div class="tool-row">
-                            <div><label for="t-dl">Deadline</label><input id="t-dl" type="date"></div>
-                            <div><label for="t-link">Link</label><input id="t-link" type="text" placeholder="https://..."></div>
-                            <div><label for="t-status">Status</label>
-                                <select id="t-status"><option>Interested</option><option>Contacted</option><option>Applied</option><option>Interview</option><option>Offer</option><option>Rejected</option></select></div>
-                        </div>
-                        <button class="btn" id="t-add" type="button">Add to tracker</button>
-                    </div>
-                    <div style="overflow-x: auto;">
-                        <table class="t" id="tbl">
-                            <thead><tr><th>Position</th><th>University</th><th>Deadline</th><th>Status</th><th></th></tr></thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                    <p class="small" id="t-empty">Nothing saved yet. The tracker is stored only in this browser.</p>
-                    <p><button class="btn alt" id="t-csv" type="button">Download as CSV</button></p>
-                </div>
-
-                <div class="divider">3. Email a professor</div>
-                <div class="inner">
-                    <div class="panel">
-                        <div class="tool-row">
-                            <div><label for="e-prof">Professor's name</label><input id="e-prof" type="text" placeholder="Prof. Jensen"></div>
-                            <div><label for="e-you">Your name</label><input id="e-you" type="text" value="Your name"></div>
-                        </div>
-                        <div class="tool-row">
-                            <div><label for="e-bg">Your background (one line)</label><input id="e-bg" type="text" placeholder="MSc in Materials Engineering, thesis on aluminium alloys"></div>
-                            <div><label for="e-topic">Why this group (be specific)</label><input id="e-topic" type="text" placeholder="your work on fatigue of additively manufactured metals"></div>
-                        </div>
-                        <div class="tool-row">
-                            <div><label for="e-pos">Position or topic</label><input id="e-pos" type="text" placeholder="the PhD position on ... (or: PhD opportunities in your group)"></div>
-                        </div>
-                    </div>
-                    <textarea id="e-out" rows="13" style="width: 100%; box-sizing: border-box;" readonly></textarea>
-                    <p><button class="btn" id="e-copy" type="button">Copy email</button> <span class="small" id="e-msg"></span></p>
-                    <p class="small">Keep it short, tailor every email, attach your CV, and mention one specific paper or project of the group.</p>
-                    <p>Want a second pair of eyes on your documents? <a href="consulting.html">See consulting</a>. Not sure how ready you are? Try the <a href="phd-readiness.html">PhD Readiness Checker</a>.</p>
-                </div>
+                <p>Not sure how ready you are? Try the <a href="phd-readiness.html">PhD Readiness Checker</a>, or get help with your application through <a href="consulting.html">consulting</a>.</p>
             </div>
         </div>
 
@@ -167,65 +123,6 @@
             }
             sel.addEventListener("change", render); $("kw").addEventListener("input", render); render();
 
-            /* ---------- tracker ---------- */
-            var KEY = "phdfinder.tracker", rows = [];
-            try { rows = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { rows = []; }
-            function save() { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch (e) {} }
-            function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
-            var STATUS = ["Interested", "Contacted", "Applied", "Interview", "Offer", "Rejected"];
-            function drawTable() {
-                var tb = document.querySelector("#tbl tbody");
-                tb.innerHTML = "";
-                rows.sort(function (a, b) { return (a.dl || "9999").localeCompare(b.dl || "9999"); });
-                rows.forEach(function (r, i) {
-                    var tr = document.createElement("tr");
-                    var safe = /^https?:\/\//i.test(r.link) ? r.link : "";
-                    tr.innerHTML = "<td>" + (safe ? '<a href="' + esc(safe) + '" target="_blank" rel="noopener">' + esc(r.title) + "</a>" : esc(r.title)) + "</td><td>" + esc(r.uni) + "</td><td>" + esc(r.dl || "-") + "</td>" +
-                        '<td><select data-i="' + i + '">' + STATUS.map(function (s) { return "<option" + (s === r.status ? " selected" : "") + ">" + s + "</option>"; }).join("") + "</select></td>" +
-                        '<td><button class="btn alt" data-del="' + i + '" type="button">Remove</button></td>';
-                    tb.appendChild(tr);
-                });
-                $("t-empty").style.display = rows.length ? "none" : "block";
-            }
-            document.querySelector("#tbl").addEventListener("change", function (e) {
-                var i = e.target.getAttribute("data-i"); if (i !== null) { rows[+i].status = e.target.value; save(); }
-            });
-            document.querySelector("#tbl").addEventListener("click", function (e) {
-                var d = e.target.getAttribute("data-del"); if (d !== null) { rows.splice(+d, 1); save(); drawTable(); }
-            });
-            $("t-add").addEventListener("click", function () {
-                var t = $("t-title").value.trim();
-                if (!t) { $("t-title").focus(); return; }
-                rows.push({title: t, uni: $("t-uni").value.trim(), dl: $("t-dl").value, link: $("t-link").value.trim(), status: $("t-status").value});
-                save(); drawTable();
-                ["t-title", "t-uni", "t-dl", "t-link"].forEach(function (id) { $(id).value = ""; });
-            });
-            $("t-csv").addEventListener("click", function () {
-                var q = function (s) { return '"' + String(s).replace(/"/g, '""') + '"'; };
-                var csv = ["Position,University,Deadline,Link,Status"].concat(rows.map(function (r) { return [r.title, r.uni, r.dl, r.link, r.status].map(q).join(","); })).join("\n");
-                var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"})); a.download = "phd-tracker.csv"; a.click();
-            });
-            drawTable();
-
-            /* ---------- email ---------- */
-            function mail() {
-                var p = $("e-prof").value.trim() || "Professor [Name]", you = $("e-you").value.trim() || "[Your name]";
-                var bg = $("e-bg").value.trim() || "[your degree and research experience]";
-                var topic = $("e-topic").value.trim() || "[a specific paper or project of the group]";
-                var pos = $("e-pos").value.trim() || "PhD opportunities in your group";
-                $("e-out").value = "Subject: PhD application - " + pos + "\n\nDear " + p + ",\n\n" +
-                    "My name is " + you + ". I have " + bg + ". I am writing about " + pos + ".\n\n" +
-                    "I am interested in your group because of " + topic + ". [One sentence on how your own work connects to it.]\n\n" +
-                    "I have attached my CV and [transcript]. I would be glad to send more material or to talk if that is useful.\n\n" +
-                    "Thank you for your time.\n\nBest regards,\n" + you;
-            }
-            ["e-prof", "e-you", "e-bg", "e-topic", "e-pos"].forEach(function (id) { $(id).addEventListener("input", mail); });
-            mail();
-            $("e-copy").addEventListener("click", function () {
-                var t = $("e-out");
-                (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () { $("e-msg").textContent = "Copied."; },
-                    function () { t.select(); document.execCommand("copy"); $("e-msg").textContent = "Copied."; });
-            });
         })();
         </script>
     </body>
