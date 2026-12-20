@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <link rel="stylesheet" type="text/css" href="mystyle.css">
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="author" content="Karan Yadav">
+        <meta name="description" content="Scientific Image Registration: upload two microscopy images and align them interactively, by hand or from control points.">
+        <title>Scientific Image Registration - Karan Yadav</title>
+    </head>
+    <body class="wide">
+        <div id="wrapper">
+            <div id="sidenav">
+                <ul>
+                    <li><a href="index.html">home</a></li>
+                    <li><a href="consulting.html">consulting</a></li>
+                    <li><a href="research.html">research</a></li>
+                    <li><a href="projects.html">projects</a></li>
+                    <li><a href="songs.html">unplugged covers</a></li>
+                </ul>
+            </div>
+            <div id="main">
+                <h1>Scientific Image Registration</h1>
+                <p>Upload two microscopy images (for example the same area in an optical and an SEM image, or before and after etching) and line them up. Align by hand, by clicking matching points, or let the tool estimate the shift. Your images never leave your browser. <a href="projects.html">&larr; all projects</a></p>
+
+                <div class="panel">
+                    <div class="tool-row">
+                        <div><label for="fa">Reference image (stays fixed)</label><input id="fa" type="file" accept="image/*"></div>
+                        <div><label for="fb">Moving image (gets aligned)</label><input id="fb" type="file" accept="image/*"></div>
+                        <div><label>&nbsp;</label><button class="btn" id="sample" type="button">Try a sample pair</button></div>
+                    </div>
+                    <p class="small" id="info">Load two images, or try the sample pair.</p>
+                </div>
+
+                <div class="divider">1. Align</div>
+                <div class="inner">
+                    <canvas id="view" class="view" width="720" height="480"></canvas>
+                    <p class="small">Drag on the picture to move the moving image. Mouse wheel scales it. Use the sliders for exact rotation and scale.</p>
+                    <div class="panel">
+                        <div class="tool-row">
+                            <div><label>View mode</label>
+                                <select id="mode">
+                                    <option value="overlay">Overlay (blend)</option>
+                                    <option value="diff">Difference (dark = match)</option>
+                                    <option value="checker">Checkerboard</option>
+                                    <option value="swipe">Swipe</option>
+                                </select></div>
+                            <div><label>Blend / swipe position: <span id="vop"></span></label><input id="op" type="range" min="0" max="100" value="50"></div>
+                        </div>
+                        <div class="tool-row">
+                            <div><label>Move X: <span id="vtx"></span> px</label><input id="tx" type="range" min="-500" max="500" step="0.5" value="0"></div>
+                            <div><label>Move Y: <span id="vty"></span> px</label><input id="ty" type="range" min="-500" max="500" step="0.5" value="0"></div>
+                        </div>
+                        <div class="tool-row">
+                            <div><label>Rotate: <span id="vrot"></span>&deg;</label><input id="rot" type="range" min="-180" max="180" step="0.1" value="0"></div>
+                            <div><label>Scale: <span id="vsc"></span>&times;</label><input id="sc" type="range" min="0.2" max="3" step="0.005" value="1"></div>
+                        </div>
+                        <div class="tool-row">
+                            <button class="btn alt" id="auto" type="button">Auto-align shift</button>
+                            <button class="btn alt" id="resetT" type="button">Reset</button>
+                            <button class="btn alt" id="nl" type="button">Nudge left</button>
+                            <button class="btn alt" id="nr" type="button">Nudge right</button>
+                            <button class="btn alt" id="nu" type="button">Nudge up</button>
+                            <button class="btn alt" id="nd" type="button">Nudge down</button>
+                        </div>
+                        <p class="small" id="autoinfo">"Auto-align shift" finds the best move for the current rotation and scale, using image correlation. It works best when the images look similar.</p>
+                    </div>
+                </div>
+
+                <div class="divider">2. Or click matching points</div>
+                <div class="inner">
+                    <p>Click the same feature in both images (a grain corner, a pore, a scratch). Pick 2 or more pairs, then compute the alignment. More well-spread pairs give a better result.</p>
+                    <div class="tool-row">
+                        <div><b>Reference</b><canvas id="pa" class="view" width="360" height="270" style="cursor: crosshair;"></canvas></div>
+                        <div><b>Moving</b><canvas id="pb" class="view" width="360" height="270" style="cursor: crosshair;"></canvas></div>
+                    </div>
+                    <p class="small" id="ptinfo">0 pairs</p>
+                    <p><button class="btn" id="compute" type="button">Compute alignment from points</button>
+                       <button class="btn alt" id="undo" type="button">Undo last point</button>
+                       <button class="btn alt" id="clear" type="button">Clear points</button></p>
+                </div>
+
+                <div class="divider">3. Save</div>
+                <div class="inner">
+                    <p>
+                        <button class="btn" id="dl-reg" type="button">Download aligned moving image (PNG)</button>
+                        <button class="btn alt" id="dl-ov" type="button">Download current view (PNG)</button>
+                        <button class="btn alt" id="dl-json" type="button">Download transform (JSON)</button>
+                    </p>
+                    <p class="small" id="tinfo"></p>
+                    <p class="small">The aligned image has the same size as the reference image, so the two can be overlaid or compared pixel by pixel in other software. The transform is a similarity transform (shift, rotation, uniform scale).</p>
+                </div>
+            </div>
+        </div>
+
+        <script>
+        (function () {
+            var $ = function (id) { return document.getElementById(id); };
+            var A = null, B = null;                       // HTMLImageElement or canvas
+            var T = {tx: 0, ty: 0, rot: 0, sc: 1};
+            var ptsA = [], ptsB = [];
+            var view = $("view"), vg = view.getContext("2d");
+
+            /* ---------- loading ---------- */
+            function readImage(file, cb) {
+                var url = URL.createObjectURL(file), im = new Image();
+                im.onload = function () { cb(im); };
+                im.onerror = function () { $("info").textContent = "Could not read " + file.name + " as an image."; };
+                im.src = url;
+            }
+            $("fa").addEventListener("change", function (e) { if (e.target.files[0]) readImage(e.target.files[0], function (im) { A = im; ptsA = []; ptsB = []; fresh(); }); });
+            $("fb").addEventListener("change", function (e) { if (e.target.files[0]) readImage(e.target.files[0], function (im) { B = im; ptsA = []; ptsB = []; fresh(); }); });
+            function fresh() {
+                T = {tx: 0, ty: 0, rot: 0, sc: 1}; syncUI();
+                if (A) { var k = Math.min(1, 1000 / Math.max(A.width, A.height)); view.width = Math.round(A.width * k); view.height = Math.round(A.height * k); view.style.aspectRatio = A.width + " / " + A.height; }
+                var m = Math.round(Math.max(A ? A.width : 500, B ? B.width : 500));
+                [["tx", m], ["ty", m]].forEach(function (a) { $(a[0]).min = -a[1]; $(a[0]).max = a[1]; });
+                $("info").textContent = (A ? "Reference: " + A.width + "\u00d7" + A.height + " px. " : "Reference: not loaded. ") + (B ? "Moving: " + B.width + "\u00d7" + B.height + " px." : "Moving: not loaded.");
+                drawPick(); draw();
+            }
+
+            /* ---------- sample pair ---------- */
+            function rng(seed) { return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+            function scene(g, w, h) {
+                var r = rng(42);
+                g.fillStyle = "#1c1a2e"; g.fillRect(0, 0, w, h);
+                for (var i = 0; i < 70; i++) {
+                    var x = r() * w, y = r() * h, rx = 14 + r() * 34, ry = 10 + r() * 26, a = r() * Math.PI, l = 90 + r() * 120;
+                    g.save(); g.translate(x, y); g.rotate(a);
+                    var gr = g.createRadialGradient(0, 0, 2, 0, 0, rx);
+                    gr.addColorStop(0, "rgb(" + l + "," + l + "," + (l + 30) + ")"); gr.addColorStop(1, "rgba(40,36,70,0.9)");
+                    g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.2832); g.fill();
+                    g.strokeStyle = "rgba(240,240,255,0.55)"; g.lineWidth = 1.2; g.stroke(); g.restore();
+                }
+                for (var j = 0; j < 14; j++) { g.fillStyle = "#ffd36a"; g.beginPath(); g.arc(r() * w, r() * h, 3 + r() * 3, 0, 6.2832); g.fill(); }
+            }
+            $("sample").addEventListener("click", function () {
+                var a = document.createElement("canvas"); a.width = 640; a.height = 480; scene(a.getContext("2d"), 640, 480);
+                var b = document.createElement("canvas"); b.width = 560; b.height = 420;
+                var g = b.getContext("2d"); g.fillStyle = "#1c1a2e"; g.fillRect(0, 0, 560, 420);
+                g.save(); g.translate(300, 210); g.rotate(-7 * Math.PI / 180); g.scale(0.9, 0.9); g.translate(-320 + 28, -240 - 16);
+                scene(g, 640, 480); g.restore();
+                var r2 = rng(7), id = g.getImageData(0, 0, 560, 420);
+                for (var i = 0; i < id.data.length; i += 4) { var n = (r2() - 0.5) * 30; id.data[i] += n; id.data[i + 1] += n; id.data[i + 2] += n; }
+                g.putImageData(id, 0, 0);
+                A = a; B = b; ptsA = []; ptsB = []; fresh();
+                $("info").textContent += " (Sample: the moving image is rotated and scaled. Try Auto-align, or click points.)";
+            });
+
+            /* ---------- drawing ---------- */
+            function drawB(g) {
+                g.save();
+                g.translate(A.width / 2 + T.tx, A.height / 2 + T.ty);
+                g.rotate(T.rot * Math.PI / 180); g.scale(T.sc, T.sc);
+                g.drawImage(B, -B.width / 2, -B.height / 2);
+                g.restore();
+            }
+            function render(g, w, h, mode, op) {
+                g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+                g.scale(g.canvas.width / A.width, g.canvas.height / A.height);
+                g.fillStyle = "#14112c"; g.fillRect(0, 0, A.width, A.height);
+                g.drawImage(A, 0, 0);
+                if (!B) { g.restore(); return; }
+                if (mode === "overlay") { g.globalAlpha = op; drawB(g); g.globalAlpha = 1; }
+                else if (mode === "diff") { g.globalCompositeOperation = "difference"; drawB(g); g.globalCompositeOperation = "source-over"; }
+                else if (mode === "checker") {
+                    var s = Math.max(30, Math.round(Math.max(A.width, A.height) / 14));
+                    g.save(); g.beginPath();
+                    for (var y = 0; y * s < A.height; y++) for (var x = 0; x * s < A.width; x++) if ((x + y) % 2 === 0) g.rect(x * s, y * s, s, s);
+                    g.clip(); drawB(g); g.restore();
+                } else {
+                    g.save(); g.beginPath(); g.rect(0, 0, A.width * op, A.height); g.clip(); drawB(g); g.restore();
+                    g.strokeStyle = "#8BEA00"; g.lineWidth = Math.max(2, A.width / 300); g.beginPath(); g.moveTo(A.width * op, 0); g.lineTo(A.width * op, A.height); g.stroke();
+                }
+                g.restore();
+            }
+            function draw() {
+                var g = vg;
+                if (!A) { g.fillStyle = "#14112c"; g.fillRect(0, 0, view.width, view.height); g.fillStyle = "#b9b4e8"; g.font = "16px Arial"; g.textAlign = "center"; g.fillText("Load a reference image to begin", view.width / 2, view.height / 2); return; }
+                render(g, view.width, view.height, $("mode").value, $("op").value / 100);
+                $("tinfo").textContent = tInfo();
+            }
+            function tInfo() { return "Shift (" + T.tx.toFixed(1) + ", " + T.ty.toFixed(1) + ") px, rotation " + T.rot.toFixed(2) + "\u00b0, scale " + T.sc.toFixed(3) + "\u00d7."; }
+            function syncUI() {
+                $("tx").value = T.tx; $("ty").value = T.ty; $("rot").value = T.rot; $("sc").value = T.sc;
+                $("vtx").textContent = T.tx.toFixed(1); $("vty").textContent = T.ty.toFixed(1); $("vrot").textContent = T.rot.toFixed(1); $("vsc").textContent = T.sc.toFixed(3);
+                $("vop").textContent = $("op").value + "%";
+            }
+            function fromUI() { T.tx = +$("tx").value; T.ty = +$("ty").value; T.rot = +$("rot").value; T.sc = +$("sc").value; syncUI(); draw(); }
+            ["tx", "ty", "rot", "sc", "op"].forEach(function (id) { $(id).addEventListener("input", fromUI); });
+            $("mode").addEventListener("change", draw);
+            $("resetT").addEventListener("click", function () { T = {tx: 0, ty: 0, rot: 0, sc: 1}; syncUI(); draw(); });
+            [["nl", -1, 0], ["nr", 1, 0], ["nu", 0, -1], ["nd", 0, 1]].forEach(function (n) {
+                $(n[0]).addEventListener("click", function () { T.tx += n[1]; T.ty += n[2]; syncUI(); draw(); });
+            });
+            var drag = null;
+            view.addEventListener("pointerdown", function (e) { if (!B) return; drag = [e.clientX, e.clientY]; view.setPointerCapture(e.pointerId); });
+            view.addEventListener("pointerup", function () { drag = null; });
+            view.addEventListener("pointermove", function (e) {
+                if (!drag || !A) return;
+                var k = A.width / view.clientWidth;
+                T.tx += (e.clientX - drag[0]) * k; T.ty += (e.clientY - drag[1]) * k; drag = [e.clientX, e.clientY]; syncUI(); draw();
+            });
+            view.addEventListener("wheel", function (e) {
+                if (!B) return; e.preventDefault();
+                T.sc = Math.max(0.2, Math.min(3, T.sc * Math.exp(-e.deltaY * 0.001))); syncUI(); draw();
+            }, {passive: false});
+
+            /* ---------- auto-align shift (normalised cross-correlation) ---------- */
+            function gray(img, size, transformed) {
+                var k = size / Math.max(A.width, A.height), c = document.createElement("canvas");
+                c.width = Math.max(8, Math.round(A.width * k)); c.height = Math.max(8, Math.round(A.height * k));
+                var g = c.getContext("2d"); g.scale(c.width / A.width, c.height / A.height);
+                if (transformed) { g.translate(A.width / 2, A.height / 2); g.rotate(T.rot * Math.PI / 180); g.scale(T.sc, T.sc); g.drawImage(img, -img.width / 2, -img.height / 2); }
+                else g.drawImage(img, 0, 0);
+                var d = g.getImageData(0, 0, c.width, c.height).data, out = new Float32Array(c.width * c.height), mask = new Uint8Array(c.width * c.height);
+                for (var i = 0; i < out.length; i++) { out[i] = 0.3 * d[4 * i] + 0.59 * d[4 * i + 1] + 0.11 * d[4 * i + 2]; mask[i] = d[4 * i + 3] > 128 ? 1 : 0; }
+                return {w: c.width, h: c.height, v: out, m: mask, k: k};
+            }
+            $("auto").addEventListener("click", function () {
+                if (!A || !B) { $("autoinfo").textContent = "Load both images first."; return; }
+                var size = 110, a = gray(A, size, false), b = gray(B, size, true), w = a.w, h = a.h;
+                var best = -2, bx = 0, by = 0, R = Math.round(Math.max(w, h) * 0.45);
+                for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) {
+                    var n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+                    for (var y = 0; y < h; y++) {
+                        var yy = y - dy; if (yy < 0 || yy >= h) continue;
+                        for (var x = 0; x < w; x++) {
+                            var xx = x - dx; if (xx < 0 || xx >= w) continue;
+                            var ib = yy * w + xx; if (!b.m[ib]) continue;
+                            var va = a.v[y * w + x], vb = b.v[ib];
+                            n++; sa += va; sb += vb; saa += va * va; sbb += vb * vb; sab += va * vb;
+                        }
+                    }
+                    if (n < w * h * 0.25) continue;
+                    var cov = sab - sa * sb / n, vA = saa - sa * sa / n, vB = sbb - sb * sb / n;
+                    if (vA <= 1e-6 || vB <= 1e-6) continue;
+                    var ncc = cov / Math.sqrt(vA * vB);
+                    if (ncc > best) { best = ncc; bx = dx; by = dy; }
+                }
+                T.tx = bx / a.k; T.ty = by / a.k; syncUI(); draw();
+                $("autoinfo").textContent = "Best shift found (match quality " + best.toFixed(2) + " out of 1). Fine-tune with the sliders or nudge buttons. If the quality is low, set a roughly right rotation and scale first.";
+            });
+
+            /* ---------- control points ---------- */
+            var pa = $("pa"), pb = $("pb");
+            function drawPick() {
+                [[pa, A, ptsA], [pb, B, ptsB]].forEach(function (p) {
+                    var c = p[0], im = p[1], pts = p[2], g = c.getContext("2d");
+                    g.clearRect(0, 0, c.width, c.height); g.fillStyle = "#14112c"; g.fillRect(0, 0, c.width, c.height);
+                    if (!im) return;
+                    var k = Math.min(c.width / im.width, c.height / im.height);
+                    c.dataset.k = k;
+                    g.drawImage(im, 0, 0, im.width * k, im.height * k);
+                    pts.forEach(function (q, i) {
+                        var paired = i < Math.min(ptsA.length, ptsB.length);
+                        g.strokeStyle = paired ? "#8BEA00" : "#ff6b6b"; g.lineWidth = 2;
+                        g.beginPath(); g.arc(q[0] * k, q[1] * k, 7, 0, 6.2832); g.stroke();
+                        g.fillStyle = g.strokeStyle; g.font = "bold 13px Arial"; g.fillText(i + 1, q[0] * k + 9, q[1] * k - 7);
+                    });
+                });
+                var n = Math.min(ptsA.length, ptsB.length);
+                $("ptinfo").textContent = n + " pair" + (n === 1 ? "" : "s") + (ptsA.length !== ptsB.length ? " (one point is waiting for its partner in the other image)" : "") + ".";
+            }
+            function pick(c, im, pts, e) {
+                if (!im) return;
+                var r = c.getBoundingClientRect(), k = +c.dataset.k;
+                var x = (e.clientX - r.left) * c.width / r.width / k, y = (e.clientY - r.top) * c.height / r.height / k;
+                if (x < 0 || y < 0 || x > im.width || y > im.height) return;
+                pts.push([x, y]); drawPick();
+            }
+            pa.addEventListener("click", function (e) { pick(pa, A, ptsA, e); });
+            pb.addEventListener("click", function (e) { pick(pb, B, ptsB, e); });
+            $("undo").addEventListener("click", function () { if (ptsA.length > ptsB.length) ptsA.pop(); else if (ptsB.length > ptsA.length) ptsB.pop(); else { ptsA.pop(); ptsB.pop(); } drawPick(); });
+            $("clear").addEventListener("click", function () { ptsA = []; ptsB = []; drawPick(); });
+            $("compute").addEventListener("click", function () {
+                var n = Math.min(ptsA.length, ptsB.length);
+                if (n < 2) { $("ptinfo").textContent = "Pick at least 2 pairs of matching points first."; return; }
+                // complex least squares: a*zB + t ~ zA
+                var cbx = 0, cby = 0, cax = 0, cay = 0, i;
+                for (i = 0; i < n; i++) { cbx += ptsB[i][0]; cby += ptsB[i][1]; cax += ptsA[i][0]; cay += ptsA[i][1]; }
+                cbx /= n; cby /= n; cax /= n; cay /= n;
+                var re = 0, im = 0, den = 0;
+                for (i = 0; i < n; i++) {
+                    var xr = ptsB[i][0] - cbx, xi = ptsB[i][1] - cby, yr = ptsA[i][0] - cax, yi = ptsA[i][1] - cay;
+                    re += xr * yr + xi * yi; im += xr * yi - xi * yr; den += xr * xr + xi * xi;
+                }
+                if (den < 1e-9) { $("ptinfo").textContent = "The points are too close together."; return; }
+                var ar = re / den, ai = im / den;                   // a = s e^{i theta}
+                var tr = cax - (ar * cbx - ai * cby), ti = cay - (ar * cby + ai * cbx);
+                var bcx = B.width / 2, bcy = B.height / 2;
+                // T = t + a*Bc - Ac
+                T.tx = tr + (ar * bcx - ai * bcy) - A.width / 2;
+                T.ty = ti + (ar * bcy + ai * bcx) - A.height / 2;
+                T.sc = Math.hypot(ar, ai); T.rot = Math.atan2(ai, ar) * 180 / Math.PI;
+                var err = 0;
+                for (i = 0; i < n; i++) {
+                    var px = ar * ptsB[i][0] - ai * ptsB[i][1] + tr, py = ar * ptsB[i][1] + ai * ptsB[i][0] + ti;
+                    err += Math.hypot(px - ptsA[i][0], py - ptsA[i][1]);
+                }
+                syncUI(); draw();
+                $("ptinfo").textContent = n + " pairs used. Mean point error after alignment: " + (err / n).toFixed(1) + " px. Check the result above and fine-tune if needed.";
+            });
+
+            /* ---------- export ---------- */
+            function save(canvas, name) {
+                canvas.toBlob(function (b) { var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; a.click(); }, "image/png");
+            }
+            $("dl-reg").addEventListener("click", function () {
+                if (!A || !B) return;
+                var c = document.createElement("canvas"); c.width = A.width; c.height = A.height;
+                var g = c.getContext("2d"); drawB(g); save(c, "aligned.png");
+            });
+            $("dl-ov").addEventListener("click", function () {
+                if (!A) return;
+                var c = document.createElement("canvas"); c.width = A.width; c.height = A.height;
+                render(c.getContext("2d"), c.width, c.height, $("mode").value, $("op").value / 100); save(c, "registration-view.png");
+            });
+            $("dl-json").addEventListener("click", function () {
+                if (!A || !B) return;
+                var th = T.rot * Math.PI / 180, s = T.sc, c = Math.cos(th) * s, sn = Math.sin(th) * s;
+                var tx = A.width / 2 + T.tx - (c * B.width / 2 - sn * B.height / 2), ty = A.height / 2 + T.ty - (sn * B.width / 2 + c * B.height / 2);
+                var o = {description: "Similarity transform mapping moving-image pixel coordinates to reference-image pixel coordinates: x' = a*x + b*y + tx, y' = c*x + d*y + ty",
+                    shift_px: [T.tx, T.ty], rotation_deg: T.rot, scale: T.sc, matrix_2x3: [[c, -sn, tx], [sn, c, ty]],
+                    reference_size: [A.width, A.height], moving_size: [B.width, B.height]};
+                var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 2)], {type: "application/json"})); a.download = "transform.json"; a.click();
+            });
+
+            syncUI(); draw();
+        })();
+        </script>
+    </body>
+</html>

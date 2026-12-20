@@ -112,3 +112,27 @@ figcaption {font-size: 12px; color: #444; margin-top: 6px; line-height: 1.4;}
     input, select, textarea, button {font-size: 16px; max-width: 100%;}
     .divider {font-size: 14px;}
 }
+
+/* wider layout for interactive tool pages */
+body.wide #wrapper {width: 960px;}
+body.wide #main {width: 780px;}
+.tool-row {display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0;}
+.tool-row > * {flex: 1 1 140px;}
+.panel {background: #f6f4ff; border-radius: 6px; padding: 10px; margin: 8px 0;}
+.panel label {display: block; font-weight: bold; margin: 6px 0 2px 0;}
+.panel input[type=range] {width: 100%;}
+.panel select, .panel input[type=text], .panel input[type=number] {width: 100%; box-sizing: border-box; padding: 5px;}
+button.btn, .btn {background: #8BEA00; border: 0; border-bottom: 3px solid #5faa00; padding: 8px 12px; font-weight: bold; cursor: pointer; font-family: inherit; font-size: inherit; color: black; text-decoration: none; display: inline-block;}
+button.btn:hover, .btn:hover {background: #a4f23a;}
+button.btn.alt {background: #e5defa; border-bottom-color: #b9aaf0;}
+canvas.view {width: 100%; background: #14112c; display: block; border-radius: 6px; touch-action: none;}
+table.t {border-collapse: collapse; width: 100%;}
+table.t th, table.t td {border: 1px solid #ddd; padding: 5px; text-align: left; vertical-align: top;}
+table.t th {background: #f3fbe0;}
+.bar {height: 10px; background: #e5e1f5; border-radius: 5px; overflow: hidden; margin: 2px 0 8px 0;}
+.bar i {display: block; height: 100%; background: #8BEA00;}
+.small {font-size: 12px; color: #444;}
+@media (max-width: 700px) {
+    body.wide #wrapper {width: auto;}
+    body.wide #main {width: auto;}
+}

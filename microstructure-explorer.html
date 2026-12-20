@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <link rel="stylesheet" type="text/css" href="mystyle.css">
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="author" content="Karan Yadav">
+        <meta name="description" content="Explore a 3D microstructure in your browser: rotate, cut, slice and get grain statistics. Includes a demo file.">
+        <title>3D Microstructure Explorer - Karan Yadav</title>
+    </head>
+    <body class="wide">
+        <div id="wrapper">
+            <div id="sidenav">
+                <ul>
+                    <li><a href="index.html">home</a></li>
+                    <li><a href="consulting.html">consulting</a></li>
+                    <li><a href="research.html">research</a></li>
+                    <li><a href="projects.html">projects</a></li>
+                    <li><a href="songs.html">unplugged covers</a></li>
+                </ul>
+            </div>
+            <div id="main">
+                <h1>3D Microstructure Explorer</h1>
+                <p>Rotate, cut open and slice a 3D grain structure right in your browser, and get grain statistics. Nothing is uploaded: your file stays on your computer. <a href="projects.html">&larr; all projects</a></p>
+
+                <div class="panel">
+                    <div class="tool-row">
+                        <button class="btn" id="load-demo" type="button">Load demo microstructure</button>
+                        <a class="btn alt" href="demo-microstructure.json" download>Download demo file</a>
+                        <label class="btn alt" style="margin: 0;">Open my own file<input id="file" type="file" accept=".json,.csv,.txt" style="display: none;"></label>
+                    </div>
+                    <p class="small" id="status">Loading demo...</p>
+                    <details>
+                        <summary class="small"><b>File format</b></summary>
+                        <p class="small"><b>JSON:</b> <code>{"size":[nx,ny,nz], "voxel_um":2.0, "data":[...]}</code> where <code>data</code> has nx&middot;ny&middot;nz integer grain IDs, x changing fastest, then y, then z.<br>
+                        <b>CSV:</b> one voxel per line as <code>x,y,z,grainID</code> (integer voxel positions starting at 0). Lines that are not numbers are ignored. The demo is a synthetic columnar grain structure, like grains growing along the build direction in 3D printing.</p>
+                    </details>
+                </div>
+
+                <div class="divider">3D view</div>
+                <div class="inner">
+                    <canvas id="c3d" class="view" width="720" height="460"></canvas>
+                    <p class="small">Drag to rotate. Use the sliders to cut the block open.</p>
+                    <div class="panel">
+                        <div class="tool-row">
+                            <div><label>Cut X: <span id="vx"></span></label><input id="cx" type="range" min="1" max="1" value="1"></div>
+                            <div><label>Cut Y: <span id="vy"></span></label><input id="cy" type="range" min="1" max="1" value="1"></div>
+                            <div><label>Cut Z: <span id="vz"></span></label><input id="cz" type="range" min="1" max="1" value="1"></div>
+                        </div>
+                        <div class="tool-row">
+                            <div><label>Zoom</label><input id="zoom" type="range" min="40" max="220" value="100"></div>
+                            <div><label>Colour by</label>
+                                <select id="cmode">
+                                    <option value="id">Grain (random colours)</option>
+                                    <option value="size">Grain size</option>
+                                    <option value="z">Height (Z)</option>
+                                </select></div>
+                            <div><label>&nbsp;</label><button class="btn alt" id="reset" type="button">Reset view</button></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="divider">2D slice</div>
+                <div class="inner">
+                    <div class="panel">
+                        <div class="tool-row">
+                            <div><label>Slice plane</label>
+                                <select id="saxis">
+                                    <option value="2">XY (looking along Z)</option>
+                                    <option value="1">XZ (looking along Y)</option>
+                                    <option value="0">YZ (looking along X)</option>
+                                </select></div>
+                            <div><label>Position: <span id="spos"></span></label><input id="slice" type="range" min="0" max="0" value="0"></div>
+                        </div>
+                    </div>
+                    <canvas id="c2d" class="view" style="max-width: 420px; image-rendering: pixelated;" width="64" height="64"></canvas>
+                </div>
+
+                <div class="divider">Grain statistics</div>
+                <div class="inner">
+                    <div class="stats" id="stats"></div>
+                    <canvas id="hist" class="view" style="background: #fff; border: 1px solid #ddd;" width="720" height="220"></canvas>
+                    <p class="small">Histogram of equivalent grain diameter (the diameter of a sphere with the same volume as the grain). Grains cut by the sample edge are included.</p>
+                </div>
+            </div>
+        </div>
+
+        <script>
+        (function () {
+            var $ = function (id) { return document.getElementById(id); };
+            var S = null;          // current dataset
+            var yaw = -0.6, pitch = 0.5;
+            var faces = [];        // visible faces for current cut
+            var sizeColors = null;
+
+            function setStatus(t) { $("status").textContent = t; }
+
+            /* ---------- loading ---------- */
+            function loadFromJSON(obj, name) {
+                var sz = obj.size, d = obj.data;
+                if (!sz || sz.length !== 3 || !d || d.length !== sz[0] * sz[1] * sz[2]) throw new Error("JSON needs size [nx,ny,nz] and data with nx*ny*nz values.");
+                init(sz[0], sz[1], sz[2], Int32Array.from(d), obj.voxel_um || 1, name || obj.name || "dataset");
+            }
+            function loadFromCSV(text, name) {
+                var lines = text.split(/\r?\n/), rows = [], mx = 0, my = 0, mz = 0;
+                for (var i = 0; i < lines.length; i++) {
+                    var p = lines[i].split(/[,;\s]+/).map(Number);
+                    if (p.length < 4 || p.slice(0, 4).some(function (v) { return !isFinite(v); })) continue;
+                    rows.push(p);
+                    if (p[0] > mx) mx = p[0]; if (p[1] > my) my = p[1]; if (p[2] > mz) mz = p[2];
+                }
+                if (!rows.length) throw new Error("No 'x,y,z,id' rows found.");
+                var nx = mx + 1, ny = my + 1, nz = mz + 1;
+                if (nx * ny * nz > 8e6) throw new Error("Volume too large for the browser (limit 8 million voxels).");
+                var ids = new Int32Array(nx * ny * nz).fill(-1);
+                rows.forEach(function (r) { ids[r[0] + nx * (r[1] + ny * r[2])] = r[3]; });
+                init(nx, ny, nz, ids, 1, name || "CSV dataset");
+            }
+            function init(nx, ny, nz, ids, vox, name) {
+                // remap ids to 0..G-1 (keep -1 as empty)
+                var map = new Map(), G = 0;
+                for (var i = 0; i < ids.length; i++) {
+                    var v = ids[i]; if (v < 0) continue;
+                    if (!map.has(v)) map.set(v, G++);
+                    ids[i] = map.get(v);
+                }
+                S = {nx: nx, ny: ny, nz: nz, ids: ids, vox: vox, G: G, name: name};
+                computeStats();
+                [["cx", nx], ["cy", ny], ["cz", nz]].forEach(function (a) { var e = $(a[0]); e.max = a[1]; e.value = a[1]; });
+                $("slice").value = Math.floor(nz / 2);
+                updateSliceRange();
+                rebuild(); drawSlice(); drawHist();
+                setStatus(name + ": " + nx + " x " + ny + " x " + nz + " voxels, " + G + " grains, voxel size " + vox + " \u00b5m.");
+            }
+
+            /* ---------- statistics ---------- */
+            function computeStats() {
+                var G = S.G, n = new Float64Array(G), mn = [], mx = [];
+                for (var g = 0; g < G; g++) { mn.push([1e9, 1e9, 1e9]); mx.push([-1, -1, -1]); }
+                for (var z = 0, i = 0; z < S.nz; z++) for (var y = 0; y < S.ny; y++) for (var x = 0; x < S.nx; x++, i++) {
+                    var g2 = S.ids[i]; if (g2 < 0) continue;
+                    n[g2]++;
+                    var a = mn[g2], b = mx[g2];
+                    if (x < a[0]) a[0] = x; if (y < a[1]) a[1] = y; if (z < a[2]) a[2] = z;
+                    if (x > b[0]) b[0] = x; if (y > b[1]) b[1] = y; if (z > b[2]) b[2] = z;
+                }
+                var d = [], ex = 0, ey = 0, ez = 0, vs = S.vox;
+                for (var k = 0; k < G; k++) {
+                    d.push(Math.cbrt(6 * n[k] / Math.PI) * vs);
+                    ex += mx[k][0] - mn[k][0] + 1; ey += mx[k][1] - mn[k][1] + 1; ez += mx[k][2] - mn[k][2] + 1;
+                }
+                var mean = d.reduce(function (s, v) { return s + v; }, 0) / G;
+                var sorted = d.slice().sort(function (a, b) { return a - b; });
+                S.diam = d; S.vol = n;
+                S.stats = {
+                    grains: G, mean: mean, median: sorted[Math.floor(G / 2)], max: sorted[G - 1],
+                    aspect: (ez / G) / (((ex + ey) / 2) / G)
+                };
+                sizeColors = null;
+            }
+            function renderStats() {
+                var s = S.stats;
+                var items = [
+                    [s.grains, "grains"], [s.mean.toFixed(1) + " \u00b5m", "mean equivalent diameter"],
+                    [s.median.toFixed(1) + " \u00b5m", "median diameter"], [s.max.toFixed(1) + " \u00b5m", "largest grain"],
+                    [s.aspect.toFixed(2), "aspect ratio (Z extent / XY extent)"]
+                ];
+                $("stats").innerHTML = items.map(function (it) { return '<div class="stat"><b>' + it[0] + '</b><span>' + it[1] + '</span></div>'; }).join("");
+            }
+            function drawHist() {
+                renderStats();
+                var c = $("hist"), g = c.getContext("2d"), W = c.width, H = c.height;
+                g.clearRect(0, 0, W, H);
+                var d = S.diam, mx = Math.max.apply(null, d), bins = 16, h = new Array(bins).fill(0);
+                d.forEach(function (v) { h[Math.min(bins - 1, Math.floor(v / mx * bins))]++; });
+                var hm = Math.max.apply(null, h), pl = 44, pb = 34, bw = (W - pl - 10) / bins;
+                g.fillStyle = "#222"; g.font = "12px Arial"; g.textAlign = "center";
+                for (var i = 0; i < bins; i++) {
+                    var bh = h[i] / hm * (H - pb - 14);
+                    g.fillStyle = "#8BEA00"; g.fillRect(pl + i * bw + 2, H - pb - bh, bw - 4, bh);
+                    g.fillStyle = "#222";
+                    if (i % 2 === 0) g.fillText((i * mx / bins).toFixed(0), pl + i * bw + bw / 2, H - pb + 14);
+                }
+                g.fillText("equivalent diameter (\u00b5m)", W / 2 + pl / 2, H - 6);
+                g.textAlign = "right"; g.fillText(hm, pl - 6, 16); g.fillText("0", pl - 6, H - pb);
+                g.strokeStyle = "#999"; g.beginPath(); g.moveTo(pl, 6); g.lineTo(pl, H - pb); g.lineTo(W - 6, H - pb); g.stroke();
+            }
+
+            /* ---------- colours ---------- */
+            function grainColor(id) { var h = (id * 137.508) % 360; return [h, 62 + (id * 7) % 20, 52 + (id * 13) % 14]; }
+            function hsl(h, s, l, shade) {
+                return "hsl(" + h.toFixed(0) + "," + s + "%," + (l * shade).toFixed(1) + "%)";
+            }
+            function colourOf(id, z, shade) {
+                var mode = $("cmode").value;
+                if (mode === "id") { var c = grainColor(id); return hsl(c[0], c[1], c[2], shade); }
+                if (mode === "size") {
+                    var mx = S.stats.max, t = S.diam[id] / mx;
+                    return hsl(260 - 240 * t, 75, 50, shade);
+                }
+                var t2 = z / Math.max(1, S.nz - 1);
+                return hsl(260 - 240 * t2, 75, 50, shade);
+            }
+
+            /* ---------- 3D ---------- */
+            function rebuild() {
+                var cx = +$("cx").value, cy = +$("cy").value, cz = +$("cz").value;
+                $("vx").textContent = cx + "/" + S.nx; $("vy").textContent = cy + "/" + S.ny; $("vz").textContent = cz + "/" + S.nz;
+                var nx = S.nx, ny = S.ny, nz = S.nz, ids = S.ids;
+                function solid(x, y, z) {
+                    if (x < 0 || y < 0 || z < 0 || x >= cx || y >= cy || z >= cz) return false;
+                    return ids[x + nx * (y + ny * z)] >= 0;
+                }
+                faces = [];
+                for (var z = 0; z < cz; z++) for (var y = 0; y < cy; y++) for (var x = 0; x < cx; x++) {
+                    var id = ids[x + nx * (y + ny * z)]; if (id < 0) continue;
+                    // faces: [axis, sign]
+                    if (!solid(x + 1, y, z)) faces.push([x, y, z, 0, 1, id]);
+                    if (!solid(x - 1, y, z)) faces.push([x, y, z, 0, -1, id]);
+                    if (!solid(x, y + 1, z)) faces.push([x, y, z, 1, 1, id]);
+                    if (!solid(x, y - 1, z)) faces.push([x, y, z, 1, -1, id]);
+                    if (!solid(x, y, z + 1)) faces.push([x, y, z, 2, 1, id]);
+                    if (!solid(x, y, z - 1)) faces.push([x, y, z, 2, -1, id]);
+                }
+                draw3D();
+            }
+            var cache = {};
+            function draw3D() {
+                if (!S) return;
+                var c = $("c3d"), g = c.getContext("2d"), W = c.width, H = c.height;
+                g.fillStyle = "#14112c"; g.fillRect(0, 0, W, H);
+                var sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
+                // rotate: first around Y (yaw), then around X (pitch). Data axes: x right, y depth, z up.
+                function rot(X, Y, Z) { // data -> view; view x right, y up, z toward viewer
+                    var vx = X, vy = Z, vz = -Y;                 // data z is up
+                    var x1 = vx * cy + vz * sy, z1 = -vx * sy + vz * cy;
+                    var y2 = vy * cp - z1 * sp, z2 = vy * sp + z1 * cp;
+                    return [x1, y2, z2];
+                }
+                var mxs = Math.max(S.nx, S.ny, S.nz), sc = (Math.min(W, H) * 0.62 / mxs) * (+$("zoom").value / 100);
+                var ox = S.nx / 2, oy = S.ny / 2, oz = S.nz / 2;
+                var vis = [], n3 = {};
+                for (var a = 0; a < 3; a++) for (var s = -1; s <= 1; s += 2) {
+                    var nv = [0, 0, 0]; nv[a] = s;
+                    var r = rot(nv[0], nv[1], nv[2]);
+                    n3[a + "," + s] = r[2];
+                }
+                for (var i = 0; i < faces.length; i++) {
+                    var f = faces[i], nz = n3[f[3] + "," + f[4]];
+                    if (nz <= 0.001) continue;
+                    var p = rot(f[0] + 0.5 - ox + (f[3] === 0 ? 0.5 * f[4] : 0), f[1] + 0.5 - oy + (f[3] === 1 ? 0.5 * f[4] : 0), f[2] + 0.5 - oz + (f[3] === 2 ? 0.5 * f[4] : 0));
+                    vis.push([p[2], i, p]);
+                }
+                vis.sort(function (a, b) { return a[0] - b[0]; });
+                var light = [0.35, 0.55, 0.75];
+                for (var k = 0; k < vis.length; k++) {
+                    var f2 = faces[vis[k][1]], ax = f2[3], sg = f2[4];
+                    // two in-plane axes
+                    var u = [0, 0, 0], v = [0, 0, 0], a1 = (ax + 1) % 3, a2 = (ax + 2) % 3;
+                    u[a1] = 0.5; v[a2] = 0.5;
+                    var ur = rot(u[0], u[1], u[2]), vr = rot(v[0], v[1], v[2]);
+                    var cxp = W / 2 + vis[k][2][0] * sc, cyp = H / 2 - vis[k][2][1] * sc;
+                    var ux = ur[0] * sc, uy = -ur[1] * sc, vx2 = vr[0] * sc, vy2 = -vr[1] * sc;
+                    var nr = rot(ax === 0 ? sg : 0, ax === 1 ? sg : 0, ax === 2 ? sg : 0);
+                    var shade = 0.55 + 0.6 * Math.max(0, nr[0] * light[0] + nr[1] * light[1] + nr[2] * light[2]);
+                    g.fillStyle = colourOf(f2[5], f2[2], Math.min(1.15, shade));
+                    g.beginPath();
+                    g.moveTo(cxp - ux - vx2, cyp - uy - vy2);
+                    g.lineTo(cxp + ux - vx2, cyp + uy - vy2);
+                    g.lineTo(cxp + ux + vx2, cyp + uy + vy2);
+                    g.lineTo(cxp - ux + vx2, cyp - uy + vy2);
+                    g.closePath(); g.fill();
+                }
+                g.fillStyle = "#b9b4e8"; g.font = "12px Arial"; g.textAlign = "left";
+                g.fillText("Z (build direction) is up", 10, H - 10);
+            }
+            var drag = null;
+            var cv = $("c3d");
+            cv.addEventListener("pointerdown", function (e) { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+            cv.addEventListener("pointerup", function () { drag = null; });
+            cv.addEventListener("pointermove", function (e) {
+                if (!drag) return;
+                yaw += (e.clientX - drag[0]) * 0.01;
+                pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag[1]) * 0.01));
+                drag = [e.clientX, e.clientY]; draw3D();
+            });
+            ["cx", "cy", "cz"].forEach(function (id) { $(id).addEventListener("input", function () { if (S) rebuild(); }); });
+            $("zoom").addEventListener("input", draw3D);
+            $("cmode").addEventListener("change", function () { draw3D(); drawSlice(); });
+            $("reset").addEventListener("click", function () { yaw = -0.6; pitch = 0.5; $("zoom").value = 100; draw3D(); });
+
+            /* ---------- 2D slice ---------- */
+            function updateSliceRange() {
+                var ax = +$("saxis").value, m = [S.nx, S.ny, S.nz][ax];
+                $("slice").max = m - 1;
+                if (+$("slice").value > m - 1) $("slice").value = Math.floor(m / 2);
+            }
+            function drawSlice() {
+                if (!S) return;
+                var ax = +$("saxis").value, p = +$("slice").value, nx = S.nx, ny = S.ny, nz = S.nz;
+                $("spos").textContent = p + " / " + ([nx, ny, nz][ax] - 1);
+                var w, h, get;
+                if (ax === 2) { w = nx; h = ny; get = function (a, b) { return S.ids[a + nx * (b + ny * p)]; }; }
+                else if (ax === 1) { w = nx; h = nz; get = function (a, b) { return S.ids[a + nx * (p + ny * b)]; }; }
+                else { w = ny; h = nz; get = function (a, b) { return S.ids[p + nx * (a + ny * b)]; }; }
+                var c = $("c2d"); c.width = w; c.height = h;
+                var g = c.getContext("2d"), im = g.createImageData(w, h), tmp = document.createElement("canvas").getContext("2d"), cc = {};
+                for (var b = 0; b < h; b++) for (var a = 0; a < w; a++) {
+                    var id = get(a, b), row = (ax === 2) ? b : (h - 1 - b), o = (row * w + a) * 4;
+                    var col = [0, 0, 0];
+                    if (id >= 0) {
+                        var zz = ax === 2 ? p : b, key = id + "_" + ($("cmode").value === "z" ? zz : 0);
+                        if (!cc[key]) { tmp.fillStyle = colourOf(id, zz, 1); tmp.fillRect(0, 0, 1, 1); var px = tmp.getImageData(0, 0, 1, 1).data; cc[key] = [px[0], px[1], px[2]]; }
+                        col = cc[key].slice();
+                        var edge = (a + 1 < w && get(a + 1, b) !== id) || (b + 1 < h && get(a, b + 1) !== id);
+                        if (edge) col = [col[0] * 0.45, col[1] * 0.45, col[2] * 0.45];
+                    }
+                    im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = 255;
+                }
+                g.putImageData(im, 0, 0);
+                c.style.aspectRatio = w + " / " + h;
+            }
+            $("saxis").addEventListener("change", function () { updateSliceRange(); drawSlice(); });
+            $("slice").addEventListener("input", drawSlice);
+
+            /* ---------- file handling ---------- */
+            function loadDemo() {
+                setStatus("Loading demo...");
+                fetch("demo-microstructure.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+                    .then(function (o) { loadFromJSON(o, "Demo (synthetic columnar grains)"); })
+                    .catch(function (e) { setStatus("Could not load the demo (" + e.message + "). If you opened this file directly from disk, use 'Open my own file' and pick demo-microstructure.json."); });
+            }
+            $("load-demo").addEventListener("click", loadDemo);
+            $("file").addEventListener("change", function (e) {
+                var f = e.target.files[0]; if (!f) return;
+                var rd = new FileReader();
+                rd.onload = function () {
+                    try {
+                        var t = rd.result;
+                        if (/\.json$/i.test(f.name) || t.trim()[0] === "{") loadFromJSON(JSON.parse(t), f.name); else loadFromCSV(t, f.name);
+                    } catch (err) { setStatus("Could not read the file: " + err.message); }
+                };
+                rd.readAsText(f);
+            });
+            loadDemo();
+        })();
+        </script>
+    </body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <link rel="stylesheet" type="text/css" href="mystyle.css">
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="author" content="Karan Yadav">
+        <meta name="description" content="Free PhD Readiness Checker: see how ready you are to apply for a PhD in Europe and what to work on next.">
+        <title>PhD Readiness Checker - Karan Yadav</title>
+    </head>
+    <body class="wide">
+        <div id="wrapper">
+            <div id="sidenav">
+                <ul>
+                    <li><a href="index.html">home</a></li>
+                    <li><a href="consulting.html">consulting</a></li>
+                    <li><a href="research.html">research</a></li>
+                    <li><a href="projects.html">projects</a></li>
+                    <li><a href="songs.html">unplugged covers</a></li>
+                </ul>
+            </div>
+            <div id="main">
+                <h1>PhD Readiness Checker</h1>
+                <p>Answer 10 quick questions to see how ready your PhD application is for Europe, and get a to-do list for the weakest parts. It runs in your browser and nothing is stored or sent anywhere. <a href="projects.html">&larr; all projects</a></p>
+
+                <form id="f" class="panel" onsubmit="return false;">
+                    <div id="qs"></div>
+                    <p><button class="btn" id="go" type="button">Check my readiness</button></p>
+                </form>
+
+                <div id="out" style="display: none;">
+                    <div class="divider">Your result</div>
+                    <div class="inner">
+                        <div class="stats">
+                            <div class="stat"><b id="score">0</b><span>overall readiness (out of 100)</span></div>
+                            <div class="stat"><b id="tier"></b><span id="tiertxt"></span></div>
+                        </div>
+                        <div id="bars"></div>
+                    </div>
+                    <div class="divider">What to do next</div>
+                    <div class="inner">
+                        <ol id="todo"></ol>
+                        <p class="small">This is a rough guide, not a prediction. Real outcomes depend on your field, the project, the group and how many people apply. Always read the official job advert.</p>
+                        <p><a class="btn" href="consulting.html">Get a profile review from me</a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+        (function () {
+            var Q = [
+                {id: "grades", cat: "Academics", t: "Your degree marks (CGPA out of 10, or equivalent)", o: [["Below 6.5 / weak", 0.15], ["6.5 - 7.5", 0.45], ["7.5 - 8.5", 0.75], ["Above 8.5 / top of class", 1]], w: 12},
+                {id: "degree", cat: "Academics", t: "Is your degree in the same field as the PhD you want?", o: [["Different field", 0.2], ["Related field", 0.6], ["Same field", 1]], w: 8},
+                {id: "thesis", cat: "Research", t: "Research experience", o: [["None yet", 0], ["Course projects only", 0.3], ["Thesis or a research internship", 0.75], ["Thesis plus extra research with a group", 1]], w: 16},
+                {id: "pubs", cat: "Research", t: "Publications or presentations", o: [["None", 0.1], ["Poster or conference talk", 0.55], ["Preprint or conference paper", 0.8], ["Journal paper", 1]], w: 10},
+                {id: "skills", cat: "Research", t: "Technical skills for the field (lab methods, simulation, coding, etc.)", o: [["Basic", 0.25], ["Good with a few areas", 0.6], ["Strong, with practical projects to show", 1]], w: 8},
+                {id: "refs", cat: "Documents", t: "Recommenders who know your work well", o: [["None yet", 0], ["One", 0.55], ["Two or more", 1]], w: 10},
+                {id: "cv", cat: "Documents", t: "CV and motivation letter", o: [["Not started", 0], ["Rough draft", 0.4], ["Written and reviewed by someone experienced", 1]], w: 10},
+                {id: "english", cat: "Documents", t: "English proof (IELTS / TOEFL, or English-medium degree)", o: [["Not planned", 0.1], ["Planned", 0.5], ["Done, or my degree was in English", 1]], w: 6},
+                {id: "search", cat: "Strategy", t: "Have you searched for positions and know your target countries?", o: [["Not yet", 0.1], ["Looked at a few", 0.5], ["I have a shortlist of positions", 1]], w: 12},
+                {id: "outreach", cat: "Strategy", t: "Have you contacted professors?", o: [["No", 0.1], ["A few emails, few replies", 0.5], ["Regular, tailored emails and some replies", 1]], w: 8}
+            ];
+            var TODO = {
+                grades: "Marks are a weaker point: balance them with research output, a strong thesis, and a short, honest explanation if there is a reason.",
+                degree: "Explain how your background connects to the PhD topic, and show relevant courses or projects (a short bridging project helps).",
+                thesis: "Get research experience: a remote or on-site internship, a thesis with a professor, or a project you can write up.",
+                pubs: "Aim for something citable: a preprint, a poster at a conference, or a thesis summary. Even one counts.",
+                skills: "Build a small portfolio (GitHub, lab reports, simulation cases) that proves your skills.",
+                refs: "Line up two recommenders early and give them your CV and a summary of your work. Strong letters take weeks.",
+                cv: "Write a one or two page CV and a tailored motivation letter, then get feedback from someone who has been through a PhD.",
+                english: "Book IELTS or TOEFL or collect the English-medium certificate your university can give you.",
+                search: "Search EURAXESS, university job portals and national databases. Save 10 positions in a tracker (see the European PhD Finder).",
+                outreach: "Write short, specific emails to professors: who you are, why their project, what you bring, CV attached."
+            };
+            var qs = document.getElementById("qs");
+            Q.forEach(function (q, i) {
+                var d = document.createElement("div");
+                d.innerHTML = '<label for="q' + i + '">' + (i + 1) + '. ' + q.t + '</label><select id="q' + i + '">' +
+                    '<option value="">Choose...</option>' + q.o.map(function (o, j) { return '<option value="' + j + '">' + o[0] + '</option>'; }).join("") + '</select>';
+                qs.appendChild(d);
+            });
+            document.getElementById("go").addEventListener("click", function () {
+                var answered = 0, tot = 0, max = 0, cats = {}, gaps = [];
+                Q.forEach(function (q, i) {
+                    var v = document.getElementById("q" + i).value;
+                    if (v === "") return;
+                    answered++;
+                    var f = q.o[+v][1];
+                    tot += f * q.w; max += q.w;
+                    cats[q.cat] = cats[q.cat] || [0, 0];
+                    cats[q.cat][0] += f * q.w; cats[q.cat][1] += q.w;
+                    if (f < 0.6) gaps.push([f, q.w, q.id]);
+                });
+                if (answered < Q.length) { alert("Please answer all questions (" + answered + " of " + Q.length + " done)."); return; }
+                var score = Math.round(tot / max * 100);
+                document.getElementById("score").textContent = score;
+                var tier = score < 35 ? ["Getting started", "Build your base first: research, documents and a plan."] :
+                           score < 60 ? ["Building", "A few solid steps will make a big difference."] :
+                           score < 80 ? ["Competitive", "Focus on positioning and a sharp shortlist."] :
+                                        ["Strong", "Your basics are solid. Polish and apply widely."];
+                document.getElementById("tier").textContent = tier[0];
+                document.getElementById("tiertxt").textContent = tier[1];
+                document.getElementById("bars").innerHTML = Object.keys(cats).map(function (c) {
+                    var p = Math.round(cats[c][0] / cats[c][1] * 100);
+                    return '<b>' + c + '</b> <span class="small">' + p + '%</span><div class="bar"><i style="width:' + p + '%"></i></div>';
+                }).join("");
+                gaps.sort(function (a, b) { return (b[1] * (1 - b[0])) - (a[1] * (1 - a[0])); });
+                var items = gaps.slice(0, 5).map(function (g) { return TODO[g[2]]; });
+                if (!items.length) items = ["Your basics look solid. Shortlist 10 to 15 positions, tailor each application, and ask a mentor to review your documents before you send them."];
+                document.getElementById("todo").innerHTML = items.map(function (t) { return "<li>" + t + "</li>"; }).join("");
+                var out = document.getElementById("out"); out.style.display = "block"; out.scrollIntoView({behavior: "smooth"});
+            });
+        })();
+        </script>
+    </body>
+</html>
