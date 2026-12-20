@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 380" font-family="Arial, sans-serif">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1740"/><stop offset="1" stop-color="#3a2f7a"/></linearGradient>
+<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5b5b" stop-opacity=".9"/><stop offset="1" stop-color="#ffd0d0" stop-opacity=".95"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#ff7a59" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="780" height="380" fill="url(#bg)"/>
+<!-- laser source & mirror -->
+<rect x="40" y="26" width="86" height="34" rx="6" fill="#ff5b5b"/><text x="83" y="48" fill="#fff" font-size="13" text-anchor="middle" font-weight="bold">Laser</text>
+<line x1="126" y1="43" x2="300" y2="43" stroke="#ff8a8a" stroke-width="3" stroke-dasharray="6 4"/>
+<polygon points="288,30 318,30 330,56 300,56" fill="#9fb4ff"/><text x="330" y="26" fill="#cfd8ff" font-size="12">Scanner mirror</text>
+<polygon points="309,56 317,56 322,236 304,236" fill="url(#beam)"/>
+<circle cx="313" cy="238" r="16" fill="url(#glow)"/>
+<!-- powder bed -->
+<rect x="150" y="238" width="326" height="26" fill="#c9ced8"/>
+<g fill="#e8ebf1">
+<circle cx="170" cy="244" r="4"/><circle cx="188" cy="250" r="4"/><circle cx="208" cy="243" r="4"/><circle cx="228" cy="250" r="4"/><circle cx="248" cy="244" r="4"/><circle cx="268" cy="251" r="4"/><circle cx="342" cy="244" r="4"/><circle cx="362" cy="250" r="4"/><circle cx="384" cy="243" r="4"/><circle cx="404" cy="250" r="4"/><circle cx="426" cy="244" r="4"/><circle cx="448" cy="250" r="4"/>
+</g>
+<!-- melted track -->
+<rect x="282" y="238" width="62" height="26" fill="#ff9a62"/>
+<!-- built part -->
+<rect x="236" y="264" width="150" height="62" fill="#8fa2c9"/>
+<g stroke="#6f84b0" stroke-width="1"><line x1="236" y1="276" x2="386" y2="276"/><line x1="236" y1="288" x2="386" y2="288"/><line x1="236" y1="300" x2="386" y2="300"/><line x1="236" y1="312" x2="386" y2="312"/></g>
+<!-- build plate and piston -->
+<rect x="150" y="326" width="326" height="14" fill="#5b6482"/>
+<rect x="296" y="340" width="30" height="28" fill="#4a5270"/>
+<path d="M312 372 l0 -4" stroke="#fff"/>
+<!-- recoater -->
+<rect x="116" y="228" width="26" height="16" rx="3" fill="#3ddc97"/><text x="60" y="222" fill="#b9f6dc" font-size="12">Recoater</text>
+<path d="M142 236 h-26" stroke="#3ddc97" stroke-width="2" /><polygon points="112,236 120,231 120,241" fill="#3ddc97"/>
+<!-- labels -->
+<g font-size="12" fill="#e8ecff">
+<text x="486" y="252">Powder bed (AlSi10Mg)</text>
+<text x="486" y="296">Part, built layer by layer</text>
+<text x="486" y="334">Build plate</text>
+<text x="352" y="186" fill="#ffd0d0">Laser melts one track at a time</text>
+</g>
+<g stroke="#e8ecff" stroke-width="1" fill="none"><path d="M480 250 L470 252"/><path d="M480 294 L390 296"/><path d="M480 332 L476 334"/></g>
+<text x="320" y="366" fill="#a9b4ff" font-size="12">&#8593; part moves down ~30 &#181;m, new powder layer, repeat</text>
+</svg>

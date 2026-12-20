@@ -3,15 +3,17 @@
                 background-image: url("glitter-background.gif");
                 font-family: Arial, sans-serif;
                 font-size: 13px;
-                
-                
-                
+                margin: 0;
+                background-attachment: fixed;
+                height: 100vh;
+                height: 100dvh;
+                overflow: hidden;
             }
             
             #wrapper {
                 width: 650px;
                 margin: auto;
-              margin-top: 60px;
+              margin-top: 30px;
             }
             
              #main {
@@ -19,7 +21,10 @@
                 width: 480px;
                 padding: 10px;
                 padding-bottom: 5px;
-                
+                box-sizing: content-box;
+                max-height: calc(100vh - 80px);
+                max-height: calc(100dvh - 80px);
+                overflow-y: auto;
             }
             
             
@@ -73,3 +78,37 @@
             li {margin-top: 15px;}
             
             ul {-webkit-padding-start: 20px;}
+
+
+/* images and figures */
+img {max-width: 100%; height: auto;}
+audio {max-width: 100%;}
+figure {margin: 12px 0 18px 0;}
+figure img {display: block; width: 100%; border-radius: 6px;}
+figcaption {font-size: 12px; color: #444; margin-top: 6px; line-height: 1.4;}
+
+/* stat tiles */
+.stats {display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px 0;}
+.stat {flex: 1 1 130px; background: #f3fbe0; border-left: 5px solid #8BEA00; padding: 8px 10px;}
+.stat b {display: block; font-size: 18px; color: #3a2f7a;}
+.stat span {font-size: 12px; color: #333;}
+
+/* step cards */
+.steps {display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0;}
+.step {flex: 1 1 200px; background: #f1eefc; border-radius: 6px; padding: 10px;}
+.step b {color: #3a2f7a;}
+
+/* phones and small screens: page scrolls normally, layout stacks */
+@media (max-width: 700px) {
+    body {height: auto; overflow: auto; background-attachment: fixed;}
+    #wrapper {width: auto; margin: 12px 10px 30px 10px;}
+    #main {width: auto; max-height: none; overflow: visible; padding: 12px; font-size: 14px;}
+    #sidenav {float: none; width: auto; margin-bottom: 10px; padding: 4px;}
+    #sidenav ul {display: flex; flex-wrap: wrap;}
+    #sidenav ul li {margin: 0; flex: 1 1 auto;}
+    #sidenav li a {text-align: center; padding: 8px 10px;}
+    li {margin-top: 10px;}
+    h1 {font-size: 24px;}
+    input, select, textarea, button {font-size: 16px; max-width: 100%;}
+    .divider {font-size: 14px;}
+}

@@ -5,7 +5,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="author" content="Karan Yadav">
-        <meta name="description" content="Research of Karan Yadav at DTU: corrosion fatigue simulations of AlSi10Mg made by laser powder bed fusion.">
+        <meta name="description" content="Research of Karan Yadav at DTU: corrosion fatigue simulations of AlSi10Mg made by laser powder bed fusion, explained with pictures.">
         <title>Research - Karan Yadav</title>
     </head>
     <body>
@@ -22,32 +22,72 @@
             </div>
             <div id="main">
                 <h1>Research</h1>
-                <p>I'm a PhD researcher at the <a href="https://www.dtu.dk">Technical University of Denmark (DTU)</a>. My work is on corrosion fatigue simulations of AlSi10Mg alloy made by laser powder bed fusion.</p>
+                <p>I simulate how <b>3D-printed aluminium</b> cracks when it is loaded again and again in a <b>corrosive environment</b>. I do this at the <a href="https://www.dtu.dk">Technical University of Denmark (DTU)</a>. The material is <b>AlSi10Mg</b>, made by <b>laser powder bed fusion (LPBF)</b>.</p>
 
-                <div class="divider">In plain words</div>
-                <div class="inner">
-                    <p>Metal parts in real life rarely fail from one big load. They fail after thousands or millions of small load cycles (fatigue), and the damage speeds up when the part sits in a corrosive environment like salt water or humid air. That combination is called corrosion fatigue.</p>
-                    <p>I build simulation models to understand and predict how cracks start and grow in 3D-printed aluminium parts under this combined attack, so that engineers can design printed parts with confidence.</p>
+                <div class="stats">
+                    <div class="stat"><b>~30 &micro;m</b><span>typical LPBF layer thickness</span></div>
+                    <div class="stat"><b>10<sup>5</sup>-10<sup>6</sup> K/s</b><span>typical cooling rate of a melt track</span></div>
+                    <div class="stat"><b>~1 &micro;m</b><span>size of the cells inside the metal</span></div>
+                    <div class="stat"><b>~10 %</b><span>silicon in AlSi10Mg</span></div>
                 </div>
 
-                <div class="divider">Key terms</div>
+                <div class="divider">1. How the metal is printed</div>
                 <div class="inner">
+                    <figure>
+                        <img src="images/lpbf-process.svg" alt="Diagram of laser powder bed fusion: laser, scanner mirror, powder bed, recoater, part and build plate">
+                        <figcaption>Laser powder bed fusion (schematic). A laser melts a thin layer of powder, the part moves down, a new layer of powder is spread, and it repeats.</figcaption>
+                    </figure>
+                    <div class="steps">
+                        <div class="step"><b>Spread</b><br>A blade spreads a thin layer of AlSi10Mg powder.</div>
+                        <div class="step"><b>Melt</b><br>A laser scans the shape and melts the powder in tiny tracks.</div>
+                        <div class="step"><b>Repeat</b><br>The part is built up layer by layer, thousands of layers.</div>
+                    </div>
+                </div>
+
+                <div class="divider">2. What is inside the printed metal</div>
+                <div class="inner">
+                    <p>The melt pool cools extremely fast, so the metal freezes into a very fine <b>cellular microstructure</b>: soft aluminium cells, each about a micrometre wide, wrapped in a thin network of hard silicon-rich material. This is very different from cast aluminium.</p>
+                    <figure>
+                        <img src="images/sem-cells.jpg" alt="Illustration of the cellular microstructure of LPBF AlSi10Mg with a bright silicon network around dark aluminium cells">
+                        <figcaption>Cell structure of LPBF AlSi10Mg (illustration made for this page, not a real micrograph). Dark: aluminium cells. Bright: silicon-rich network and particles at the cell boundaries.</figcaption>
+                    </figure>
+                    <p>On a larger scale, every melt track leaves a bowl-shaped trace. Stacked together they form the typical <b>fish-scale pattern</b>. The boundaries between melt pools are weak spots where the structure changes.</p>
+                    <figure>
+                        <img src="images/meltpools.jpg" alt="Illustration of overlapping melt pools forming a fish-scale pattern">
+                        <figcaption>Overlapping melt pools seen in a cross-section (illustration). Each bowl is one melt track, and the next layer partly re-melts the one below.</figcaption>
+                    </figure>
+                </div>
+
+                <div class="divider">3. Why corrosion and fatigue together are a problem</div>
+                <div class="inner">
+                    <p><b>Fatigue</b> is damage from repeated loading, like bending a paper clip back and forth. <b>Corrosion</b> is the metal reacting with its environment, such as salty water. Together they are worse than either alone: corrosion creates tiny pits, cracks start there, and each load cycle pushes a crack further while the environment attacks its tip.</p>
+                    <figure>
+                        <img src="images/corrosion-fatigue.svg" alt="Chart showing cracks grow faster per load cycle in a corrosive environment than in dry air">
+                        <figcaption>Why it matters (schematic). In a corrosive environment a crack grows faster per load cycle than in dry air, so parts last fewer cycles.</figcaption>
+                    </figure>
+                    <p>In printed AlSi10Mg this is extra interesting because many things can start a crack:</p>
                     <ul>
-                        <li><b>LPBF (laser powder bed fusion):</b> a metal 3D printing process where a laser melts thin layers of metal powder, one layer at a time.</li>
-                        <li><b>AlSi10Mg:</b> a widely used aluminium-silicon-magnesium alloy for printed parts, light and strong.</li>
-                        <li><b>Fatigue:</b> failure caused by repeated loading, even at stresses well below the material's strength.</li>
-                        <li><b>Corrosion fatigue:</b> fatigue made worse by a corrosive environment.</li>
+                        <li>tiny pores and lack-of-fusion defects from the printing process</li>
+                        <li>the silicon network, which can set up small corrosion cells with the aluminium</li>
+                        <li>melt pool boundaries, where the microstructure changes abruptly</li>
+                        <li>surface roughness and residual stresses left by the printing</li>
                     </ul>
                 </div>
 
-                <div class="divider">Why it matters</div>
+                <div class="divider">4. What I do about it</div>
                 <div class="inner">
-                    <p>Printed metals have a different microstructure and more small defects than conventionally made metals, which changes how they corrode and crack. Good simulations can reduce the amount of slow, expensive testing needed before printed parts are used in demanding applications.</p>
+                    <p>I build computer simulations that put these pieces together, so we can predict where a crack starts and how fast it grows without testing every design for months.</p>
+                    <div class="steps">
+                        <div class="step"><b>Model the material</b><br>Include the microstructure, pores and surface of the printed metal.</div>
+                        <div class="step"><b>Add corrosion</b><br>Describe how the environment damages the surface and the crack tip.</div>
+                        <div class="step"><b>Apply the load</b><br>Cycle the part and follow how damage and cracks develop.</div>
+                        <div class="step"><b>Compare with experiments</b><br>Check against real tests so the model can be trusted.</div>
+                    </div>
                 </div>
 
                 <div class="divider">Papers and talks</div>
                 <div class="inner">
-                    <p>I'll list my publications and conference talks here as they come out.</p>
+                    <p>Publications and conference talks will be listed here as they come out. Real microscope images from my work will replace the illustrations above.</p>
                 </div>
 
                 <div class="divider">Want to talk about it?</div>
