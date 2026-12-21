@@ -5,8 +5,49 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="author" content="Karan Yadav">
-        <meta name="description" content="European PhD Finder: search PhD positions across Europe by country and topic.">
-        <title>European PhD Finder - Karan Yadav</title>
+        <meta name="description" content="Opportunity Finder: search PhD, postdoc, fellowship, scholarship and internship positions by topic, country and type.">
+        <title>Opportunity Finder - Karan Yadav</title>
+        <style>
+            .fgrid {display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end;}
+            .fgrid > div {flex: 1 1 150px; min-width: 130px; position: relative;}
+            .fgrid label {display: block; font-weight: bold; margin: 4px 0 2px 0;}
+            .fgrid select {width: 100%; box-sizing: border-box; padding: 5px;}
+            .ms-btn {width: 100%; box-sizing: border-box; padding: 5px 24px 5px 6px; text-align: left; background: #fff; border: 1px solid #767676; border-radius: 2px; font-family: inherit; font-size: inherit; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative;}
+            .ms-btn:after {content: "\25BE"; position: absolute; right: 7px; top: 5px;}
+            .ms-pop {display: none; position: absolute; z-index: 20; left: 0; right: 0; min-width: 190px; background: #fff; border: 1px solid #b9aaf0; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18); padding: 6px; max-height: 280px; overflow-y: auto;}
+            .ms-pop.open {display: block;}
+            .ms-pop input[type=text] {width: 100%; box-sizing: border-box; padding: 4px; margin-bottom: 4px;}
+            .ms-pop label {display: block; font-weight: normal; margin: 0; padding: 2px 2px; cursor: pointer;}
+            .ms-pop label:hover {background: #f1eefc;}
+            .ms-pop .n {color: #888; font-size: 11px;}
+            .ms-pop .clr {font-size: 11px; color: #3a2f7a; cursor: pointer; text-decoration: underline; display: inline-block; margin-bottom: 3px;}
+            .kwbox {display: flex; flex-wrap: wrap; gap: 4px; background: #fff; border: 1px solid #767676; padding: 3px; min-height: 26px; cursor: text;}
+            .kwbox input {border: 0; outline: 0; flex: 1 1 140px; min-width: 120px; padding: 3px; font-family: inherit; font-size: inherit;}
+            .kw {background: #e5defa; border-radius: 10px; padding: 2px 4px 2px 8px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px;}
+            .kw button {border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 3px; color: #3a2f7a;}
+            #status {font-size: 12px; color: #555; margin: 6px 0;}
+            #results {list-style: none; margin: 0; padding: 0;}
+            .res {display: flex; gap: 12px; border-bottom: 1px solid #ddd; padding: 10px 2px;}
+            .res-main {flex: 1 1 auto; min-width: 0;}
+            .res-title {font-weight: bold; font-size: 14px; color: #3a2f7a; text-decoration: none; overflow-wrap: anywhere;}
+            .res-title:hover {text-decoration: underline;}
+            .res-meta {font-size: 12px; color: #444; margin: 2px 0;}
+            .res-sum {font-size: 12px; color: #555; margin-top: 3px;}
+            .tag {display: inline-block; font-size: 11px; background: #f1eefc; border-radius: 3px; padding: 1px 6px; margin: 2px 3px 0 0;}
+            .tag.t {background: #8BEA00; font-weight: bold;}
+            .tag.f {background: #fff3c4;}
+            .res-side {flex: 0 0 150px; text-align: right; font-size: 12px;}
+            .res-side .btn {margin-top: 6px; padding: 5px 9px; font-size: 12px;}
+            .dl {font-weight: bold;} .dl small {display: block; font-weight: normal; color: #666;}
+            .dl.urgent {color: #b3261e;} .dl.soon {color: #9a6700;} .dl.none {color: #666; font-weight: normal;}
+            .banner {background: #fff3c4; border-radius: 6px; padding: 8px 10px; margin: 8px 0; font-size: 12px;}
+            #more {display: none; margin: 10px auto;}
+            details.fb {margin: 14px 0;} details.fb summary {cursor: pointer; font-weight: bold;}
+            @media (max-width: 700px) {
+                .res {flex-direction: column; gap: 4px;} .res-side {flex: none; text-align: left;}
+                .fgrid > div {flex: 1 1 45%;}
+            }
+        </style>
     </head>
     <body class="wide">
         <div id="wrapper">
@@ -20,23 +61,41 @@
                 </ul>
             </div>
             <div id="main">
-                <h1>European PhD Finder</h1>
-                <p>Pick a country and a topic, and get one-click searches across the main job portals and the top universities there. Nothing you type is stored or sent anywhere. <a href="projects.html">&larr; all projects</a></p>
+                <h1>Opportunity Finder</h1>
+                <p>Search PhD, postdoc, fellowship, scholarship and internship opportunities in one place. Pick as many filters as you like, press Search, and open the original posting. <a href="projects.html">&larr; all projects</a></p>
 
                 <div class="divider">Search</div>
                 <div class="inner">
                     <div class="panel">
-                        <div class="tool-row">
-                            <div><label for="kw">Topic or keywords</label><input id="kw" type="text" placeholder="e.g. corrosion fatigue, machine learning, battery"></div>
-                            <div><label for="country">Country</label><select id="country"></select></div>
+                        <label for="kwin">Topic or keywords <span class="small">(press Enter after each one)</span></label>
+                        <div class="kwbox" id="kwbox"><input id="kwin" type="text" placeholder="e.g. corrosion fatigue, additive manufacturing, machine learning" autocomplete="off"></div>
+                        <div class="fgrid">
+                            <div><label for="mode">Match</label><select id="mode"><option value="any">any keyword</option><option value="all">all keywords</option></select></div>
+                            <div id="ms-type"></div>
+                            <div id="ms-country"></div>
+                            <div id="ms-field"></div>
                         </div>
+                        <div class="fgrid">
+                            <div><label for="funded">Funding</label><select id="funded"><option value="">any</option><option value="1">funding or salary mentioned</option></select></div>
+                            <div><label for="deadline">Deadline</label><select id="deadline"><option value="open">not expired</option><option value="14">within 14 days</option><option value="30">within 30 days</option><option value="60">within 60 days</option><option value="90">within 90 days</option><option value="unknown">no deadline listed</option></select></div>
+                            <div><label for="posted">Posted</label><select id="posted"><option value="">any time</option><option value="7">last 7 days</option><option value="30">last 30 days</option><option value="90">last 90 days</option></select></div>
+                            <div id="ms-source"></div>
+                        </div>
+                        <p style="margin: 10px 0 2px 0;"><button class="btn" id="go" type="button">Search</button> <button class="btn alt" id="reset" type="button">Reset</button></p>
                     </div>
-                    <div id="facts" class="panel"></div>
-                    <p><b>Job portals</b></p>
-                    <div class="tool-row" id="portals"></div>
-                    <p><b>University job pages</b> <span class="small">(searches the university's own website)</span></p>
-                    <div class="tool-row" id="unis"></div>
-                    <p class="small">Tip: most positions are advertised 3 to 6 months before the start date. Search regularly, and write to professors even when no advert is open.</p>
+
+                    <div id="banner"></div>
+                    <div id="status" aria-live="polite"></div>
+                    <div style="margin: 4px 0;"><label for="sort" class="small">Sort by</label> <select id="sort"><option value="relevance">best match</option><option value="deadline">deadline (soonest first)</option><option value="newest">newest</option><option value="title">title A to Z</option></select></div>
+                    <ul id="results"></ul>
+                    <button class="btn alt" id="more" type="button">Show more</button>
+
+                    <details class="fb" id="fb">
+                        <summary>Not finding it? Search the big portals directly</summary>
+                        <p class="small">Opens each portal's own search in a new tab, using your keywords and first chosen country.</p>
+                        <div class="tool-row" id="portals"></div>
+                    </details>
+                    <p class="small">The index is refreshed automatically a few times a day from public job portals and may miss postings or contain mistakes. Always check the original advert for the deadline, salary and requirements. Tip: most positions are advertised 3 to 6 months before the start date, and writing to professors directly often helps.</p>
                 </div>
 
                 <p>Not sure how ready you are? Try the <a href="phd-readiness.html">PhD Readiness Checker</a>, or get help with your application through <a href="consulting.html">consulting</a>.</p>
@@ -45,84 +104,221 @@
 
         <script>
         (function () {
+            "use strict";
             var $ = function (id) { return document.getElementById(id); };
-            var DATA = {
-                "Europe (all countries)": {
-                    facts: "EURAXESS lists research jobs across Europe, including Marie Sk\u0142odowska-Curie doctoral networks (MSCA).",
-                    unis: []
-                },
-                "Denmark": {
-                    facts: "Typically a salaried 3-year research job, advertised by the university for a specific project.",
-                    unis: ["dtu.dk", "ku.dk", "au.dk", "aau.dk", "sdu.dk"]
-                },
-                "Germany": {
-                    facts: "Often a salaried position in a research group (typically 3 to 4 years) or a place in a structured doctoral programme. Contacting professors directly is common.",
-                    unis: ["rwth-aachen.de", "tum.de", "kit.edu", "tu-berlin.de", "tu-dresden.de", "uni-stuttgart.de", "mpg.de", "fraunhofer.de", "helmholtz.de"]
-                },
-                "Netherlands": {
-                    facts: "PhD candidates are usually employees with a contract of about 4 years. Positions are advertised openly.",
-                    unis: ["tudelft.nl", "tue.nl", "utwente.nl", "uu.nl", "rug.nl"]
-                },
-                "Sweden": {
-                    facts: "PhD positions are employment, typically 4 years, advertised per project.",
-                    unis: ["kth.se", "chalmers.se", "lu.se", "uu.se", "liu.se"]
-                },
-                "Norway": {
-                    facts: "PhD fellows are employed, typically for 3 years, and positions are advertised openly.",
-                    unis: ["ntnu.no", "uio.no", "uib.no"]
-                },
-                "Finland": {
-                    facts: "PhD researchers are often employed on project funding or receive grants. Check each advert.",
-                    unis: ["aalto.fi", "helsinki.fi", "tuni.fi", "oulu.fi"]
-                },
-                "Switzerland": {
-                    facts: "PhD positions are salaried, typically about 4 years. Salaries are among the highest in Europe.",
-                    unis: ["ethz.ch", "epfl.ch", "empa.ch", "psi.ch"]
-                },
-                "Austria": {
-                    facts: "PhD positions are usually employment at the university, typically 3 to 4 years.",
-                    unis: ["tuwien.ac.at", "tugraz.at", "jku.at", "unileoben.ac.at"]
-                },
-                "Belgium": {
-                    facts: "PhD positions are either employment or fellowships, typically 4 years.",
-                    unis: ["kuleuven.be", "ugent.be", "uliege.be", "uclouvain.be"]
-                },
-                "Poland": {
-                    facts: "Usually through doctoral schools, often with a monthly stipend, typically about 4 years.",
-                    unis: ["pw.edu.pl", "agh.edu.pl", "pwr.edu.pl", "uj.edu.pl"]
+            var TYPES = ["PhD", "Postdoc", "Fellowship", "Scholarship", "Internship", "Research job", "Master's / thesis", "Faculty / Professor", "Industry job", "Other"];
+            var FIELDS = ["Materials & metallurgy", "Engineering", "Physics", "Chemistry", "Computer science & AI", "Mathematics & statistics", "Life sciences", "Medicine & health", "Earth & environment", "Energy", "Social sciences & economics", "Humanities & arts", "Other"];
+            var PAGE = 25;
+            var ALL = [], keywords = [], shown = 0, current = [];
+            var multi = {};
+
+            function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+            function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : ""; }
+            function today() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+            function toDate(s) { return s ? new Date(s + "T00:00:00") : null; }
+            function daysBetween(a, b) { return Math.round((a - b) / 86400000); }
+            function fmt(s) { return toDate(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); }
+
+            /* ---------- multi-select dropdown ---------- */
+            function makeMulti(id, label, getOptions, searchable) {
+                var host = $(id), selected = [], btn, pop;
+                host.appendChild(el("label", "", label));
+                btn = el("button", "ms-btn", "any"); btn.type = "button"; host.appendChild(btn);
+                pop = el("div", "ms-pop"); host.appendChild(pop);
+                var api = { get: function () { return selected.slice(); }, set: function (v) { selected = v.slice(); paintBtn(); }, render: build };
+                function paintBtn() { btn.textContent = selected.length ? selected.length > 2 ? selected.length + " selected" : selected.join(", ") : "any"; }
+                function build() {
+                    pop.textContent = "";
+                    var opts = getOptions();
+                    var clr = el("span", "clr", "clear"); clr.onclick = function () { selected = []; paintBtn(); build(); }; pop.appendChild(clr);
+                    var q;
+                    if (searchable) { q = el("input"); q.type = "text"; q.placeholder = "filter list"; pop.appendChild(q); }
+                    var rows = [];
+                    opts.forEach(function (o) {
+                        var lab = el("label"), cb = el("input"); cb.type = "checkbox"; cb.checked = selected.indexOf(o.value) >= 0;
+                        cb.onchange = function () { var i = selected.indexOf(o.value); if (cb.checked && i < 0) selected.push(o.value); if (!cb.checked && i >= 0) selected.splice(i, 1); paintBtn(); };
+                        lab.appendChild(cb); lab.appendChild(document.createTextNode(" " + o.value + " ")); if (o.count != null) lab.appendChild(el("span", "n", "(" + o.count + ")"));
+                        pop.appendChild(lab); rows.push([lab, o.value.toLowerCase()]);
+                    });
+                    if (q) q.oninput = function () { var t = q.value.toLowerCase(); rows.forEach(function (r) { r[0].style.display = r[1].indexOf(t) >= 0 ? "" : "none"; }); };
                 }
+                btn.onclick = function (e) { e.stopPropagation(); var open = pop.classList.contains("open"); closeAll(); if (!open) { build(); pop.classList.add("open"); } };
+                pop.onclick = function (e) { e.stopPropagation(); };
+                multi[id] = api; return api;
+            }
+            function closeAll() { Array.prototype.forEach.call(document.querySelectorAll(".ms-pop.open"), function (p) { p.classList.remove("open"); }); }
+            document.addEventListener("click", closeAll);
+
+            function countBy(key, isArray) {
+                var m = {};
+                ALL.forEach(function (i) { (isArray ? i[key] : [i[key]]).forEach(function (v) { if (v) m[v] = (m[v] || 0) + 1; }); });
+                return m;
+            }
+            var msType = makeMulti("ms-type", "Type", function () { var c = countBy("type"); return TYPES.map(function (t) { return { value: t, count: c[t] || 0 }; }); });
+            var msCountry = makeMulti("ms-country", "Country", function () { var c = countBy("country"); return Object.keys(c).sort(function (a, b) { return c[b] - c[a] || a.localeCompare(b); }).map(function (k) { return { value: k, count: c[k] }; }); }, true);
+            var msField = makeMulti("ms-field", "Field", function () { var c = countBy("fields", true); return FIELDS.map(function (f) { return { value: f, count: c[f] || 0 }; }); });
+            var msSource = makeMulti("ms-source", "Source", function () { var c = countBy("source"); return Object.keys(c).sort().map(function (k) { return { value: k, count: c[k] }; }); });
+
+            /* ---------- keyword chips ---------- */
+            function paintKw() {
+                Array.prototype.slice.call($("kwbox").querySelectorAll(".kw")).forEach(function (n) { n.remove(); });
+                keywords.forEach(function (k, idx) {
+                    var chip = el("span", "kw", k), x = el("button", "", "\u00d7"); x.type = "button"; x.setAttribute("aria-label", "Remove " + k);
+                    x.onclick = function (e) { e.stopPropagation(); keywords.splice(idx, 1); paintKw(); };
+                    chip.appendChild(x); $("kwbox").insertBefore(chip, $("kwin"));
+                });
+            }
+            function commitKw() {
+                $("kwin").value.split(",").forEach(function (t) { t = t.trim(); if (t && keywords.indexOf(t) < 0 && keywords.length < 12) keywords.push(t.slice(0, 60)); });
+                $("kwin").value = ""; paintKw();
+            }
+            $("kwbox").onclick = function () { $("kwin").focus(); };
+            $("kwin").addEventListener("keydown", function (e) {
+                if (e.key === "Enter") { e.preventDefault(); commitKw(); run(); }
+                else if (e.key === "," ) { e.preventDefault(); commitKw(); }
+                else if (e.key === "Backspace" && !$("kwin").value && keywords.length) { keywords.pop(); paintKw(); }
+            });
+
+            /* ---------- search ---------- */
+            function hay(i) { return { title: (i.title || "").toLowerCase(), meta: [i.org, i.type, (i.fields || []).join(" ")].join(" ").toLowerCase(), rest: [i.summary, i.city, i.country].join(" ").toLowerCase() }; }
+            function search() {
+                var t = today(), mode = $("mode").value, types = msType.get(), countries = msCountry.get(), fields = msField.get(), sources = msSource.get();
+                var funded = $("funded").value, dl = $("deadline").value, posted = $("posted").value;
+                var kws = keywords.map(function (k) { return k.toLowerCase(); });
+                var out = [];
+                ALL.forEach(function (i) {
+                    if (types.length && types.indexOf(i.type) < 0) return;
+                    if (countries.length && countries.indexOf(i.country) < 0) return;
+                    if (sources.length && sources.indexOf(i.source) < 0) return;
+                    if (fields.length && !(i.fields || []).some(function (f) { return fields.indexOf(f) >= 0; })) return;
+                    if (funded && !i.funded) return;
+                    var d = toDate(i.deadline);
+                    if (d && d < t && dl !== "unknown") return;
+                    if (dl === "unknown") { if (d) return; }
+                    else if (dl !== "open") { if (!d || daysBetween(d, t) > +dl) return; }
+                    if (posted) { var p = toDate(i.posted || i.first_seen); if (!p || daysBetween(t, p) > +posted) return; }
+                    var score = 0;
+                    if (kws.length) {
+                        var h = hay(i), hits = 0;
+                        kws.forEach(function (k) {
+                            var s = (h.title.indexOf(k) >= 0 ? 3 : 0) + (h.meta.indexOf(k) >= 0 ? 1 : 0) + (h.rest.indexOf(k) >= 0 ? 1 : 0);
+                            if (s) { hits++; score += s; }
+                        });
+                        if (mode === "all" ? hits < kws.length : hits === 0) return;
+                    }
+                    out.push({ i: i, score: score });
+                });
+                var sort = $("sort").value;
+                function dkey(x) { return x.i.deadline || "9999-12-31"; }
+                function nkey(x) { return x.i.posted || x.i.first_seen || ""; }
+                out.sort(function (a, b) {
+                    if (sort === "deadline") return dkey(a).localeCompare(dkey(b)) || b.score - a.score;
+                    if (sort === "title") return a.i.title.localeCompare(b.i.title);
+                    if (sort === "newest") return nkey(b).localeCompare(nkey(a)) || b.score - a.score;
+                    return b.score - a.score || (a.i.programme ? 1 : 0) - (b.i.programme ? 1 : 0) || nkey(b).localeCompare(nkey(a));
+                });
+                return out.map(function (x) { return x.i; });
+            }
+
+            /* ---------- rendering ---------- */
+            function row(i) {
+                var li = el("li", "res"), main = el("div", "res-main"), side = el("div", "res-side");
+                var url = safeUrl(i.url);
+                var a = el("a", "res-title", i.title); if (url) { a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+                main.appendChild(a);
+                var where = [i.city, i.country].filter(Boolean).join(", ");
+                main.appendChild(el("div", "res-meta", [i.org, where].filter(Boolean).join(" \u00b7 ") || "Details on the original page"));
+                var tags = el("div", "res-tags");
+                tags.appendChild(el("span", "tag t", i.type));
+                (i.fields || []).filter(function (f) { return f !== "Other"; }).slice(0, 2).forEach(function (f) { tags.appendChild(el("span", "tag", f)); });
+                if (i.funded) tags.appendChild(el("span", "tag f", "funding mentioned"));
+                if (i.programme) tags.appendChild(el("span", "tag", "recurring programme"));
+                main.appendChild(tags);
+                if (i.summary) main.appendChild(el("div", "res-sum", i.summary.length > 200 ? i.summary.slice(0, 197) + "..." : i.summary));
+                var d = toDate(i.deadline), dv;
+                if (d) {
+                    var left = daysBetween(d, today());
+                    dv = el("div", "dl " + (left <= 7 ? "urgent" : left <= 21 ? "soon" : ""), "Deadline " + fmt(i.deadline));
+                    dv.appendChild(el("small", "", left === 0 ? "today" : left === 1 ? "1 day left" : left + " days left"));
+                } else dv = el("div", "dl none", i.programme ? "Dates vary each year" : "Deadline: see posting");
+                side.appendChild(dv);
+                var posted = i.posted ? "Posted " + fmt(i.posted) : "";
+                side.appendChild(el("div", "small", [posted, "via " + i.source].filter(Boolean).join(" \u00b7 ")));
+                if (url) { var b = el("a", "btn", "Open posting \u2197"); b.href = url; b.target = "_blank"; b.rel = "noopener noreferrer"; side.appendChild(b); }
+                li.appendChild(main); li.appendChild(side); return li;
+            }
+            function paint(more) {
+                var ul = $("results");
+                if (!more) { ul.textContent = ""; shown = 0; }
+                current.slice(shown, shown + PAGE).forEach(function (i) { ul.appendChild(row(i)); });
+                shown = Math.min(current.length, shown + PAGE);
+                $("more").style.display = shown < current.length ? "block" : "none";
+                $("more").textContent = "Show more (" + (current.length - shown) + " left)";
+            }
+            function run() {
+                commitKw();
+                current = search();
+                $("status").textContent = current.length + (current.length === 1 ? " result" : " results") + (keywords.length ? " for " + keywords.join(", ") : "");
+                if (!current.length) { $("results").textContent = ""; $("results").appendChild(el("li", "res", "No matches. Try fewer filters, other keywords, or the portal links below.")); $("more").style.display = "none"; $("fb").open = true; }
+                else paint(false);
+                buildPortals(); syncUrl();
+            }
+            $("go").onclick = run; $("more").onclick = function () { paint(true); };
+            $("sort").onchange = run;
+            $("reset").onclick = function () {
+                keywords = []; paintKw(); $("kwin").value = ""; [msType, msCountry, msField, msSource].forEach(function (m) { m.set([]); });
+                $("mode").value = "any"; $("funded").value = ""; $("deadline").value = "open"; $("posted").value = ""; $("sort").value = "relevance"; run();
             };
-            function enc(s) { return encodeURIComponent(s); }
-            function portals(kw) {
-                var q = kw.trim();
-                return [
-                    ["EURAXESS jobs", "https://euraxess.ec.europa.eu/jobs/search?keywords=" + enc(q)],
-                    ["FindAPhD", "https://www.findaphd.com/phds/?Keywords=" + enc(q)],
+
+            /* ---------- portal links ---------- */
+            function buildPortals() {
+                var q = keywords.join(" "), c = msCountry.get()[0] || "", e = encodeURIComponent;
+                var list = [
+                    ["EURAXESS jobs", "https://euraxess.ec.europa.eu/jobs/search?keywords=" + e(q)],
+                    ["FindAPhD", "https://www.findaphd.com/phds/?Keywords=" + e(q)],
+                    ["jobs.ac.uk", "https://www.jobs.ac.uk/search/?keywords=" + e(q)],
                     ["AcademicTransfer (NL)", "https://www.academictransfer.com/en/"],
-                    ["academics.de (DE)", "https://www.academics.de/"],
                     ["Jobbnorge (NO)", "https://www.jobbnorge.no/en"],
                     ["Nature Careers", "https://www.nature.com/naturecareers/"],
-                    ["Google: PhD position + keywords", "https://www.google.com/search?q=" + enc("PhD position " + q + " Europe")]
+                    ["Google", "https://www.google.com/search?q=" + e((msType.get()[0] || "PhD position") + " " + q + " " + c)]
                 ];
+                var box = $("portals"); box.textContent = "";
+                list.forEach(function (p) { var a = el("a", "btn alt", p[0]); a.href = p[1]; a.target = "_blank"; a.rel = "noopener noreferrer"; box.appendChild(a); });
             }
-            var sel = $("country");
-            Object.keys(DATA).forEach(function (c) { var o = document.createElement("option"); o.textContent = c; sel.appendChild(o); });
 
-            function render() {
-                var c = DATA[sel.value], kw = $("kw").value;
-                $("facts").innerHTML = "<b>" + sel.value + ":</b> " + c.facts + ' <span class="small">Always check the official advert for salary and contract terms.</span>';
-                $("portals").innerHTML = portals(kw).map(function (p) { return '<a class="btn alt" target="_blank" rel="noopener" href="' + p[1] + '">' + p[0] + '</a>'; }).join("");
-                var unis = c.unis;
-                if (!unis.length) {
-                    unis = [].concat.apply([], Object.keys(DATA).map(function (k) { return DATA[k].unis.slice(0, 1); }));
+            /* ---------- shareable URL ---------- */
+            function syncUrl() {
+                var p = new URLSearchParams();
+                if (keywords.length) p.set("q", keywords.join("|"));
+                if ($("mode").value !== "any") p.set("mode", $("mode").value);
+                [["type", msType], ["country", msCountry], ["field", msField], ["source", msSource]].forEach(function (x) { if (x[1].get().length) p.set(x[0], x[1].get().join("|")); });
+                [["funded", "funded", ""], ["deadline", "deadline", "open"], ["posted", "posted", ""], ["sort", "sort", "relevance"]].forEach(function (x) { if ($(x[1]).value !== x[2]) p.set(x[0], $(x[1]).value); });
+                var s = p.toString(); try { history.replaceState(null, "", s ? "?" + s : location.pathname); } catch (e) {}
+            }
+            function readUrl() {
+                var p = new URLSearchParams(location.search), list = function (k) { return p.get(k) ? p.get(k).split("|").filter(Boolean) : []; };
+                keywords = list("q").slice(0, 12); paintKw();
+                msType.set(list("type")); msCountry.set(list("country")); msField.set(list("field")); msSource.set(list("source"));
+                if (p.get("mode") === "all") $("mode").value = "all";
+                ["funded", "deadline", "posted", "sort"].forEach(function (k) { var v = p.get(k); if (v !== null && $(k).querySelector('option[value="' + v.replace(/"/g, "") + '"]')) $(k).value = v; });
+            }
+
+            /* ---------- load data ---------- */
+            function load(url) { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+            Promise.all([load("data/positions.json").catch(function () { return null; }), load("data/programmes.json").catch(function () { return null; })]).then(function (res) {
+                var pos = res[0], prog = res[1];
+                var posItems = pos && pos.items ? pos.items : [];
+                ALL = posItems.concat(prog && prog.items ? prog.items : []).filter(function (i) { return i && i.title && TYPES.indexOf(i.type) >= 0; });
+                if (!posItems.length) {
+                    var b = el("div", "banner", "The live position index is empty right now, so only recurring programmes are listed. It fills automatically a few times a day. Meanwhile use the portal links below.");
+                    $("banner").appendChild(b); $("fb").open = true;
+                } else if (pos.updated) {
+                    var hrs = Math.max(0, Math.round((Date.now() - Date.parse(pos.updated)) / 3600000));
+                    var src = (pos.sources || []).map(function (s) { return s.name + " " + s.count; }).join(", ");
+                    $("banner").appendChild(el("p", "small", "Index updated " + (hrs < 1 ? "less than an hour" : hrs < 48 ? hrs + " h" : Math.round(hrs / 24) + " days") + " ago. " + posItems.length + " positions from " + src + ", plus recurring programmes."));
                 }
-                $("unis").innerHTML = unis.map(function (u) {
-                    var url = "https://www.google.com/search?q=" + enc("site:" + u + " PhD position " + kw);
-                    return '<a class="btn alt" target="_blank" rel="noopener" href="' + url + '">' + u + '</a>';
-                }).join("");
-            }
-            sel.addEventListener("change", render); $("kw").addEventListener("input", render); render();
-
+                readUrl(); run();
+            });
         })();
         </script>
     </body>
