@@ -11,7 +11,7 @@ concurrency:
 jobs:
   crawl:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,9 +19,12 @@ jobs:
           node-version: 20
       - run: node scripts/test-crawler.mjs
       - run: node scripts/crawl-positions.mjs
+        env:
+          # Optional: free key from Google AI Studio, stored as a repository secret. Never put it in the site code.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Commit updated index
         run: |
           git config user.name "positions-bot"
           git config user.email "positions-bot@users.noreply.github.com"
-          git add data/positions.json
+          git add data/positions.json data/debug
           git diff --cached --quiet || (git commit -m "Update positions index" && git pull --rebase -q && git push)

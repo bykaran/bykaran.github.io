@@ -62,7 +62,7 @@
             </div>
             <div id="main">
                 <h1>Opportunity Finder</h1>
-                <p>Search PhD, postdoc, fellowship, scholarship and internship opportunities in one place. Pick as many filters as you like, press Search, and open the original posting. <a href="projects.html">&larr; all projects</a></p>
+                <p>Search funded PhD, postdoc, fellowship, scholarship and internship opportunities across Europe. Pick as many filters as you like, press Search, and open the original posting. <a href="projects.html">&larr; all projects</a></p>
 
                 <div class="divider">Search</div>
                 <div class="inner">
@@ -76,7 +76,8 @@
                             <div id="ms-field"></div>
                         </div>
                         <div class="fgrid">
-                            <div><label for="funded">Funding</label><select id="funded"><option value="">any</option><option value="1">funding or salary mentioned</option></select></div>
+                            <div><label for="funded">Funding</label><select id="funded"><option value="funded">funded only (paid or fully funded)</option><option value="all">include unclear funding</option></select></div>
+                            <div id="ms-perk"></div>
                             <div><label for="deadline">Deadline</label><select id="deadline"><option value="open">not expired</option><option value="14">within 14 days</option><option value="30">within 30 days</option><option value="60">within 60 days</option><option value="90">within 90 days</option><option value="unknown">no deadline listed</option></select></div>
                             <div><label for="posted">Posted</label><select id="posted"><option value="">any time</option><option value="7">last 7 days</option><option value="30">last 30 days</option><option value="90">last 90 days</option></select></div>
                             <div id="ms-source"></div>
@@ -95,7 +96,7 @@
                         <p class="small">Opens each portal's own search in a new tab, using your keywords and first chosen country.</p>
                         <div class="tool-row" id="portals"></div>
                     </details>
-                    <p class="small">The index is refreshed automatically a few times a day from public job portals and may miss postings or contain mistakes. Always check the original advert for the deadline, salary and requirements. Tip: most positions are advertised 3 to 6 months before the start date, and writing to professors directly often helps.</p>
+                    <p class="small">The index is refreshed automatically a few times a day from public job portals and may miss postings or contain mistakes. Funding labels are read from the advert text (partly by AI) and can be wrong, so always check the original advert for the deadline, salary, and exactly what is covered. Tip: most positions are advertised 3 to 6 months before the start date, and writing to professors directly often helps.</p>
                 </div>
 
                 <p>Not sure how ready you are? Try the <a href="phd-readiness.html">PhD Readiness Checker</a>, or get help with your application through <a href="consulting.html">consulting</a>.</p>
@@ -109,6 +110,8 @@
             var TYPES = ["PhD", "Postdoc", "Fellowship", "Scholarship", "Internship", "Research job", "Master's / thesis", "Faculty / Professor", "Industry job", "Other"];
             var FIELDS = ["Materials & metallurgy", "Engineering", "Physics", "Chemistry", "Computer science & AI", "Mathematics & statistics", "Life sciences", "Medicine & health", "Earth & environment", "Energy", "Social sciences & economics", "Humanities & arts", "Other"];
             var PAGE = 25;
+            var PERKS = ["Salary / stipend", "Accommodation", "Travel", "Tuition", "Health insurance", "Relocation"];
+            var EUROPE = ["Austria","Belgium","Bulgaria","Croatia","Cyprus","Czech Republic","Denmark","Estonia","Finland","France","Germany","Greece","Hungary","Iceland","Ireland","Italy","Latvia","Liechtenstein","Lithuania","Luxembourg","Malta","Netherlands","Norway","Poland","Portugal","Romania","Slovakia","Slovenia","Spain","Sweden","Switzerland","United Kingdom","Serbia","North Macedonia","Montenegro","Bosnia and Herzegovina","Albania","Kosovo","Moldova","Ukraine","Turkey","Europe"];
             var ALL = [], keywords = [], shown = 0, current = [];
             var multi = {};
 
@@ -157,6 +160,7 @@
             var msType = makeMulti("ms-type", "Type", function () { var c = countBy("type"); return TYPES.map(function (t) { return { value: t, count: c[t] || 0 }; }); });
             var msCountry = makeMulti("ms-country", "Country", function () { var c = countBy("country"); return Object.keys(c).sort(function (a, b) { return c[b] - c[a] || a.localeCompare(b); }).map(function (k) { return { value: k, count: c[k] }; }); }, true);
             var msField = makeMulti("ms-field", "Field", function () { var c = countBy("fields", true); return FIELDS.map(function (f) { return { value: f, count: c[f] || 0 }; }); });
+            var msPerk = makeMulti("ms-perk", "Covers", function () { var c = countBy("perks", true); return PERKS.map(function (k) { return { value: k, count: c[k] || 0 }; }); });
             var msSource = makeMulti("ms-source", "Source", function () { var c = countBy("source"); return Object.keys(c).sort().map(function (k) { return { value: k, count: c[k] }; }); });
 
             /* ---------- keyword chips ---------- */
@@ -182,7 +186,7 @@
             /* ---------- search ---------- */
             function hay(i) { return { title: (i.title || "").toLowerCase(), meta: [i.org, i.type, (i.fields || []).join(" ")].join(" ").toLowerCase(), rest: [i.summary, i.city, i.country].join(" ").toLowerCase() }; }
             function search() {
-                var t = today(), mode = $("mode").value, types = msType.get(), countries = msCountry.get(), fields = msField.get(), sources = msSource.get();
+                var t = today(), mode = $("mode").value, types = msType.get(), countries = msCountry.get(), fields = msField.get(), sources = msSource.get(), perks = msPerk.get();
                 var funded = $("funded").value, dl = $("deadline").value, posted = $("posted").value;
                 var kws = keywords.map(function (k) { return k.toLowerCase(); });
                 var out = [];
@@ -191,7 +195,8 @@
                     if (countries.length && countries.indexOf(i.country) < 0) return;
                     if (sources.length && sources.indexOf(i.source) < 0) return;
                     if (fields.length && !(i.fields || []).some(function (f) { return fields.indexOf(f) >= 0; })) return;
-                    if (funded && !i.funded) return;
+                    if (funded !== "all" && ["salaried", "fully-funded"].indexOf(i.funding) < 0) return;
+                    if (perks.length && !perks.every(function (k) { return (i.perks || []).indexOf(k) >= 0; })) return;
                     var d = toDate(i.deadline);
                     if (d && d < t && dl !== "unknown") return;
                     if (dl === "unknown") { if (d) return; }
@@ -231,7 +236,10 @@
                 var tags = el("div", "res-tags");
                 tags.appendChild(el("span", "tag t", i.type));
                 (i.fields || []).filter(function (f) { return f !== "Other"; }).slice(0, 2).forEach(function (f) { tags.appendChild(el("span", "tag", f)); });
-                if (i.funded) tags.appendChild(el("span", "tag f", "funding mentioned"));
+                if (i.funding === "salaried") tags.appendChild(el("span", "tag f", "paid position"));
+                else if (i.funding === "fully-funded") tags.appendChild(el("span", "tag f", "fully funded"));
+                else tags.appendChild(el("span", "tag", "funding not stated"));
+                (i.perks || []).filter(function (k) { return k !== "Salary / stipend"; }).forEach(function (k) { tags.appendChild(el("span", "tag f", k + " covered")); });
                 if (i.programme) tags.appendChild(el("span", "tag", "recurring programme"));
                 main.appendChild(tags);
                 if (i.summary) main.appendChild(el("div", "res-sum", i.summary.length > 200 ? i.summary.slice(0, 197) + "..." : i.summary));
@@ -266,8 +274,8 @@
             $("go").onclick = run; $("more").onclick = function () { paint(true); };
             $("sort").onchange = run;
             $("reset").onclick = function () {
-                keywords = []; paintKw(); $("kwin").value = ""; [msType, msCountry, msField, msSource].forEach(function (m) { m.set([]); });
-                $("mode").value = "any"; $("funded").value = ""; $("deadline").value = "open"; $("posted").value = ""; $("sort").value = "relevance"; run();
+                keywords = []; paintKw(); $("kwin").value = ""; [msType, msCountry, msField, msSource, msPerk].forEach(function (m) { m.set([]); });
+                $("mode").value = "any"; $("funded").value = "funded"; $("deadline").value = "open"; $("posted").value = ""; $("sort").value = "relevance"; run();
             };
 
             /* ---------- portal links ---------- */
@@ -291,14 +299,14 @@
                 var p = new URLSearchParams();
                 if (keywords.length) p.set("q", keywords.join("|"));
                 if ($("mode").value !== "any") p.set("mode", $("mode").value);
-                [["type", msType], ["country", msCountry], ["field", msField], ["source", msSource]].forEach(function (x) { if (x[1].get().length) p.set(x[0], x[1].get().join("|")); });
-                [["funded", "funded", ""], ["deadline", "deadline", "open"], ["posted", "posted", ""], ["sort", "sort", "relevance"]].forEach(function (x) { if ($(x[1]).value !== x[2]) p.set(x[0], $(x[1]).value); });
+                [["type", msType], ["country", msCountry], ["field", msField], ["source", msSource], ["covers", msPerk]].forEach(function (x) { if (x[1].get().length) p.set(x[0], x[1].get().join("|")); });
+                [["funded", "funded", "funded"], ["deadline", "deadline", "open"], ["posted", "posted", ""], ["sort", "sort", "relevance"]].forEach(function (x) { if ($(x[1]).value !== x[2]) p.set(x[0], $(x[1]).value); });
                 var s = p.toString(); try { history.replaceState(null, "", s ? "?" + s : location.pathname); } catch (e) {}
             }
             function readUrl() {
                 var p = new URLSearchParams(location.search), list = function (k) { return p.get(k) ? p.get(k).split("|").filter(Boolean) : []; };
                 keywords = list("q").slice(0, 12); paintKw();
-                msType.set(list("type")); msCountry.set(list("country")); msField.set(list("field")); msSource.set(list("source"));
+                msType.set(list("type")); msCountry.set(list("country")); msField.set(list("field")); msSource.set(list("source")); msPerk.set(list("covers"));
                 if (p.get("mode") === "all") $("mode").value = "all";
                 ["funded", "deadline", "posted", "sort"].forEach(function (k) { var v = p.get(k); if (v !== null && $(k).querySelector('option[value="' + v.replace(/"/g, "") + '"]')) $(k).value = v; });
             }
@@ -308,13 +316,14 @@
             Promise.all([load("data/positions.json").catch(function () { return null; }), load("data/programmes.json").catch(function () { return null; })]).then(function (res) {
                 var pos = res[0], prog = res[1];
                 var posItems = pos && pos.items ? pos.items : [];
-                ALL = posItems.concat(prog && prog.items ? prog.items : []).filter(function (i) { return i && i.title && TYPES.indexOf(i.type) >= 0; });
+                ALL = posItems.concat(prog && prog.items ? prog.items : []).filter(function (i) { return i && i.title && TYPES.indexOf(i.type) >= 0 && (!i.country || EUROPE.indexOf(i.country) >= 0); });
+                ALL.forEach(function (i) { if (!i.funding) i.funding = i.funded ? "salaried" : "unknown"; });
                 if (!posItems.length) {
                     var b = el("div", "banner", "The live position index is empty right now, so only recurring programmes are listed. It fills automatically a few times a day. Meanwhile use the portal links below.");
                     $("banner").appendChild(b); $("fb").open = true;
                 } else if (pos.updated) {
                     var hrs = Math.max(0, Math.round((Date.now() - Date.parse(pos.updated)) / 3600000));
-                    var src = (pos.sources || []).map(function (s) { return s.name + " " + s.count; }).join(", ");
+                    var src = (pos.sources || []).map(function (s) { return s.name + " " + (s.kept != null ? s.kept : s.count); }).join(", ");
                     $("banner").appendChild(el("p", "small", "Index updated " + (hrs < 1 ? "less than an hour" : hrs < 48 ? hrs + " h" : Math.round(hrs / 24) + " days") + " ago. " + posItems.length + " positions from " + src + ", plus recurring programmes."));
                 }
                 readUrl(); run();
