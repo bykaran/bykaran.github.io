@@ -21,7 +21,7 @@
             </div>
             <div id="main">
                 <h1>European PhD Finder</h1>
-                <p>Pick a country and a topic, and get one-click searches across the main job portals and the top universities there. Nothing you type is stored or sent anywhere. <a href="projects.html">&larr; all projects</a></p>
+                <p>Pick a country, a topic and the type of position, and get one-click searches across the main job portals and the top universities there. Nothing you type is stored or sent anywhere. <a href="projects.html">&larr; all projects</a></p>
 
                 <div class="divider">Search</div>
                 <div class="inner">
@@ -30,6 +30,10 @@
                             <div><label for="kw">Topic or keywords</label><input id="kw" type="text" placeholder="e.g. corrosion fatigue, machine learning, battery"></div>
                             <div><label for="country">Country</label><select id="country"></select></div>
                         </div>
+                    </div>
+                    <div class="panel">
+                        <label>Type of position</label>
+                        <div id="types"></div>
                     </div>
                     <div id="facts" class="panel"></div>
                     <p><b>Job portals</b></p>
@@ -103,17 +107,34 @@
                 }
             };
             function enc(s) { return encodeURIComponent(s); }
+            var TYPES = {
+                phd: {label: "PhD", eu: ["php_positions"], ap: "phd", word: "PhD position"},
+                postdoc: {label: "Postdoc", eu: ["postdoc_positions"], ap: "postdoc", word: "postdoc"},
+                fellowship: {label: "Fellowship", eu: [], ap: null, word: "fellowship"},
+                other: {label: "Other (research assistant, master, support)", eu: ["other_positions", "research_support_positions", "master_positions"], ap: null, word: "research assistant"}
+            };
+            var tbox = $("types");
+            Object.keys(TYPES).forEach(function (k) {
+                tbox.insertAdjacentHTML("beforeend", '<label style="display:inline-block;margin-right:12px"><input type="checkbox" value="' + k + '"' + (k === "phd" ? " checked" : "") + '> ' + TYPES[k].label + '</label>');
+            });
+            function chosen() {
+                var r = [].slice.call(tbox.querySelectorAll("input:checked")).map(function (i) { return i.value; });
+                return r.length ? r : ["phd"];
+            }
             function portals(kw, name, id) {
-                var q = kw.trim(), all = !id, place = all ? "Europe" : name;
-                var eu = "https://euraxess.ec.europa.eu/jobs/search?positions%5B%5D=php_positions" + (id ? "&job_country%5B%5D=" + id : "") + (q ? "&keywords=" + enc(q) : "");
-                var ap = "https://academicpositions.com/find-jobs?positions%5B%5D=phd" + (all ? "" : "&regions%5B%5D=" + enc(name.toLowerCase())) + (q ? "&keywords=" + enc(q) : "");
-                return [
-                    ["EURAXESS (PhD only)", eu],
-                    ["FindAPhD (PhD only)", "https://www.findaphd.com/phds/?Keywords=" + enc((q + " " + (all ? "" : name)).trim())],
-                    ["Academic Positions (PhD only)", ap],
-                    ["jobs.ac.uk", "https://www.jobs.ac.uk/search/?keywords=" + enc("PhD " + q) + "&location=" + enc(all ? "" : name)],
-                    ["Google: PhD position", "https://www.google.com/search?q=" + enc("PhD position " + q + " " + place)]
-                ];
+                var q = kw.trim(), all = !id, place = all ? "Europe" : name, t = chosen();
+                var euPos = [], apPos = [], words = [];
+                t.forEach(function (k) { euPos = euPos.concat(TYPES[k].eu); if (TYPES[k].ap) apPos.push(TYPES[k].ap); words.push(TYPES[k].word); });
+                var euKw = (t.indexOf("fellowship") >= 0 ? "fellowship " : "") + q;
+                var eu = "https://euraxess.ec.europa.eu/jobs/search?" + euPos.map(function (v) { return "positions%5B%5D=" + v; }).join("&") + (id ? "&job_country%5B%5D=" + id : "") + (euKw.trim() ? "&keywords=" + enc(euKw.trim()) : "");
+                var ap = "https://academicpositions.com/find-jobs?" + apPos.map(function (v) { return "positions%5B%5D=" + v; }).join("&") + (all ? "" : "&regions%5B%5D=" + enc(name.toLowerCase())) + (q ? "&keywords=" + enc(q) : "");
+                var wq = words.length > 1 ? "(" + words.join(" OR ") + ")" : words[0];
+                var list = [["EURAXESS", eu]];
+                if (t.indexOf("phd") >= 0) list.push(["FindAPhD", "https://www.findaphd.com/phds/?Keywords=" + enc((q + " " + (all ? "" : name)).trim())]);
+                if (apPos.length) list.push(["Academic Positions", ap]);
+                list.push(["jobs.ac.uk", "https://www.jobs.ac.uk/search/?keywords=" + enc(words[0] + " " + q) + "&location=" + enc(all ? "" : name)]);
+                list.push(["Google", "https://www.google.com/search?q=" + enc(wq + " " + q + " " + place)]);
+                return list;
             }
             var sel = $("country");
             Object.keys(DATA).forEach(function (c) { var o = document.createElement("option"); o.textContent = c; sel.appendChild(o); });
@@ -127,11 +148,11 @@
                     unis = [].concat.apply([], Object.keys(DATA).map(function (k) { return DATA[k].unis.slice(0, 1); }));
                 }
                 $("unis").innerHTML = unis.map(function (u) {
-                    var url = "https://www.google.com/search?q=" + enc("site:" + u + " PhD position " + kw);
+                    var url = "https://www.google.com/search?q=" + enc("site:" + u + " " + (chosen().length > 1 ? "(" + chosen().map(function (k) { return TYPES[k].word; }).join(" OR ") + ")" : TYPES[chosen()[0]].word) + " " + kw);
                     return '<a class="btn alt" target="_blank" rel="noopener" href="' + url + '">' + u + '</a>';
                 }).join("");
             }
-            sel.addEventListener("change", render); $("kw").addEventListener("input", render); render();
+            tbox.addEventListener("change", render); sel.addEventListener("change", render); $("kw").addEventListener("input", render); render();
 
         })();
         </script>
