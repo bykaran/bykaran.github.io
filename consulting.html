@@ -138,7 +138,7 @@
                         <p>UPI ID: <b id="upi-id"></b></p>
                         <div id="qr" style="background: white; padding: 8px; width: 180px; height: 180px;"></div>
                         <p><a id="upi-link" href="#">Pay with UPI app (on phone)</a> - or scan the QR with any UPI app.</p>
-                        <p><label for="b-utr"><b>UPI transaction ID (UTR)</b> from your UPI app after paying</label><br><input id="b-utr" type="text" inputmode="numeric" style="width: 95%;"></p>
+                        <p><label for="b-utr"><b>UPI transaction ID (UTR)</b> from your UPI app after paying</label><br><input id="b-utr" type="text" autocapitalize="characters" style="width: 95%;"></p>
                         <p id="utr-err" style="color: red;"></p>
                         <p><a id="wa-send" href="#" target="_blank" rel="noopener"><b>Send booking on WhatsApp</b></a> or <a id="mail-send" href="#">send by email</a></p>
                     </div>
@@ -203,7 +203,7 @@
                 return false;
             }
             function needUtr(ev) {
-                if (!/^\d{8,22}$/.test($("b-utr").value.replace(/\s/g, ""))) {
+                if (!/^[A-Za-z0-9]{8,40}$/.test($("b-utr").value.replace(/\s/g, ""))) {
                     ev.preventDefault();
                     $("utr-err").textContent = "Please pay first and enter the transaction ID (UTR) from your UPI app.";
                     $("b-utr").focus();
