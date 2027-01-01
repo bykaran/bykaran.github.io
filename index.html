@@ -7,6 +7,13 @@
         <meta name="author" content="Karan Yadav">
         <meta name="description" content="Karan Yadav - PhD researcher at DTU Copenhagen working on corrosion fatigue simulations of LPBF AlSi10Mg.">
         <title>Karan Yadav</title>
+            <style>
+            @keyframes callpulse { 0% { box-shadow: 0 0 0 0 rgba(139, 234, 0, 0.8); } 70% { box-shadow: 0 0 0 14px rgba(139, 234, 0, 0); } 100% { box-shadow: 0 0 0 0 rgba(139, 234, 0, 0); } }
+            @keyframes callwiggle { 0%, 88%, 100% { transform: rotate(0); } 90% { transform: rotate(-4deg); } 93% { transform: rotate(4deg); } 96% { transform: rotate(-3deg); } 98% { transform: rotate(2deg); } }
+            #book-call { animation: callpulse 1.8s infinite, callwiggle 4s infinite; }
+            #book-call:hover { animation: none; }
+            @media (prefers-reduced-motion: reduce) { #book-call { animation: none; } }
+        </style>
     </head>
     <body>
 
@@ -22,7 +29,7 @@
             <div id="main">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                     <h1 style="margin: 0;">Karan Yadav</h1>
-                    <a class="btn" href="consulting.html#book">Book a call with me</a>
+                    <a class="btn" id="book-call" href="consulting.html#book">Book a call with me</a>
                 </div>
 
                 <div class="divider">Who am I?</div>
